@@ -6,6 +6,7 @@ import android.graphics.Shader
 import android.os.Build
 import android.util.AttributeSet
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -59,6 +60,9 @@ class CrystalTopBarView @JvmOverloads constructor(
 
         applyTranslucentBackdropFallback()
     }
+
+    // Bloqueia eventos táteis; a navegação continua disponível pelo D-Pad.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean = false
 
     fun bindCallbacks(
         onTabSelected: (Tab) -> Unit,
