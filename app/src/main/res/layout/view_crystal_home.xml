@@ -1,0 +1,22 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#060A12"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- O hero começa em y=0 para o cartaz/trailer passar por trás da barra. -->
+    <include
+        android:id="@+id/crystal_hero"
+        layout="@layout/view_crystal_hero"
+        android:layout_width="match_parent"
+        android:layout_height="440dp"
+        android:layout_gravity="top" />
+
+    <!-- A barra é desenhada por cima do hero, com fundo transparente. -->
+    <com.crystalplayer.tv.ui.CrystalTopBarView
+        android:id="@+id/crystal_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top" />
+</FrameLayout>
