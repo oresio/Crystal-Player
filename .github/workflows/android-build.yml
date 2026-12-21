@@ -38,6 +38,18 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/keystore/crystal-release.jks"
           fi
 
+      - name: Check signing properties presence
+        env:
+          ORG_GRADLE_PROJECT_CRYSTAL_KEYSTORE_PATH: ${{ runner.temp }}/keystore/crystal-release.jks
+          ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "keystore_file_exists=$(test -f "$ORG_GRADLE_PROJECT_CRYSTAL_KEYSTORE_PATH" && echo presente || echo vazio)"
+          echo "store_password=$(test -n "$ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD" && echo presente || echo vazio)"
+          echo "key_alias=$(test -n "$ORG_GRADLE_PROJECT_KEY_ALIAS" && echo presente || echo vazio)"
+          echo "key_password=$(test -n "$ORG_GRADLE_PROJECT_KEY_PASSWORD" && echo presente || echo vazio)"
+
       - name: Assemble release APKs (Fire OS & Android TV)
         env:
           ORG_GRADLE_PROJECT_CRYSTAL_KEYSTORE_PATH: ${{ runner.temp }}/keystore/crystal-release.jks
