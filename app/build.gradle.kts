@@ -1,0 +1,99 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+fun propOrEnv(name: String): String =
+    providers.gradleProperty(name)
+        .orElse(providers.environmentVariable(name))
+        .orElse("")
+        .get()
+
+val keystorePath = propOrEnv("CRYSTAL_KEYSTORE_PATH")
+val keystorePassword = propOrEnv("KEYSTORE_PASSWORD")
+val keyAlias = propOrEnv("KEY_ALIAS")
+val keyPassword = propOrEnv("KEY_PASSWORD")
+
+android {
+    namespace = "com.crystalplayer.tv"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.crystalplayer.tv"
+        minSdk = 23
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+
+        buildConfigField("String", "TMDB_API_KEY", "\"${propOrEnv("TMDB_API_KEY")}\"")
+        buildConfigField("String", "TMDB_ACCESS_TOKEN", "\"${propOrEnv("TMDB_ACCESS_TOKEN")}\"")
+        buildConfigField("String", "OMDB_API_KEY", "\"${propOrEnv("OMDB_API_KEY")}\"")
+        buildConfigField("String", "TMDB_BASE_URL", "\"https://api.themoviedb.org/3/\"")
+        buildConfigField("String", "OMDB_BASE_URL", "\"https://www.omdbapi.com/\"")
+    }
+
+    flavorDimensions += "platform"
+    productFlavors {
+        create("fireos") {
+            dimension = "platform"
+            applicationIdSuffix = ".fire"
+            versionNameSuffix = "-fireos"
+            buildConfigField("Boolean", "IS_FIRE_OS", "true")
+        }
+        create("androidtv") {
+            dimension = "platform"
+            versionNameSuffix = "-tv"
+            buildConfigField("Boolean", "IS_FIRE_OS", "false")
+        }
+    }
+
+    signingConfigs {
+        if (keystorePath.isNotBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+        viewBinding = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.leanback:leanback:1.0.0")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+}
