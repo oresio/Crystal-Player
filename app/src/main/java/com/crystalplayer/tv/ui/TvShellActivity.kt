@@ -1,0 +1,96 @@
+package com.crystalplayer.tv.ui
+
+import android.os.Bundle
+import android.widget.FrameLayout
+import android.widget.ImageView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import com.crystalplayer.tv.R
+import com.crystalplayer.tv.data.OmdbClient
+import com.crystalplayer.tv.data.TmdbClient
+import com.crystalplayer.tv.data.WatchProgressStore
+import com.crystalplayer.tv.home.HomeFragment
+import com.crystalplayer.tv.home.HomePosterItem
+import com.crystalplayer.tv.home.HomeRepository
+import com.crystalplayer.tv.home.HomeViewModel
+
+class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
+
+    private lateinit var topBar: CrystalTopBarView
+    private lateinit var watchStore: WatchProgressStore
+    private lateinit var playbackLauncher: PlaybackLauncher
+
+    private val homeViewModel: HomeViewModel by lazy {
+        val repository = HomeRepository(
+            tmdbClient = TmdbClient(),
+            omdbClient = OmdbClient(),
+            catalogSource = null,
+            watchProgressStore = watchStore
+        )
+        ViewModelProvider(this, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                HomeViewModel(repository) as T
+        })[HomeViewModel::class.java]
+    }
+
+    private val playerActivityLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            homeViewModel.refreshContinueWatching()
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_tv_shell)
+
+        val root = findViewById<FrameLayout>(R.id.tv_shell_root)
+        CrystalEdgeToEdge.apply(window, root)
+        watchStore = WatchProgressStore(applicationContext)
+
+        playbackLauncher = PlaybackLauncher(
+            context = this,
+            watchStore = watchStore,
+            playerLauncher = playerActivityLauncher,
+            onOpenSeries = { /* Fluxo de temporadas/episódios será ligado quando existir. */ }
+        )
+
+        topBar = findViewById(R.id.crystal_top_bar)
+        topBar.bindCallbacks(
+            onTabSelected = { tab ->
+                when (tab) {
+                    CrystalTopBarView.Tab.INICIO -> showFragment(HomeFragment())
+                    CrystalTopBarView.Tab.TV -> Unit
+                    CrystalTopBarView.Tab.FILMES -> Unit
+                    CrystalTopBarView.Tab.SERIES -> Unit
+                }
+            },
+            onSearchClick = { },
+            onProfileClick = { }
+        )
+
+        if (savedInstanceState == null) {
+            topBar.setSelectedTab(CrystalTopBarView.Tab.INICIO)
+            showFragment(HomeFragment())
+        }
+    }
+
+    private fun showFragment(fragment: Fragment) {
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.screen_container, fragment)
+            .commit()
+    }
+
+    override fun loadPosterImage(target: ImageView, url: String) {
+        // O carregador de imagens será fornecido pela camada de apresentação.
+        target.tag = url
+    }
+
+    override fun onOpenMediaItem(item: HomePosterItem) {
+        playbackLauncher.open(item)
+    }
+
+    override fun provideHomeViewModel(): HomeViewModel = homeViewModel
+}
