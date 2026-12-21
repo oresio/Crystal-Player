@@ -11,6 +11,13 @@ fun propOrEnv(name: String): String =
         .orElse("")
         .get()
 
+fun buildConfigString(value: String): String {
+    val escaped = value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+    return "\"$escaped\""
+}
+
 val keystorePath = propOrEnv("CRYSTAL_KEYSTORE_PATH")
 val keystorePassword = propOrEnv("KEYSTORE_PASSWORD")
 val keyAlias = propOrEnv("KEY_ALIAS")
@@ -33,11 +40,11 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        buildConfigField("String", "TMDB_API_KEY", "\"\${propOrEnv("TMDB_API_KEY")}\"")
-        buildConfigField("String", "TMDB_ACCESS_TOKEN", "\"\${propOrEnv("TMDB_ACCESS_TOKEN")}\"")
-        buildConfigField("String", "OMDB_API_KEY", "\"\${propOrEnv("OMDB_API_KEY")}\"")
-        buildConfigField("String", "TMDB_BASE_URL", "\"https://api.themoviedb.org/3/\"")
-        buildConfigField("String", "OMDB_BASE_URL", "\"https://www.omdbapi.com/\"")
+        buildConfigField("String", "TMDB_API_KEY", buildConfigString(propOrEnv("TMDB_API_KEY")))
+        buildConfigField("String", "TMDB_ACCESS_TOKEN", buildConfigString(propOrEnv("TMDB_ACCESS_TOKEN")))
+        buildConfigField("String", "OMDB_API_KEY", buildConfigString(propOrEnv("OMDB_API_KEY")))
+        buildConfigField("String", "TMDB_BASE_URL", buildConfigString("https://api.themoviedb.org/3/"))
+        buildConfigField("String", "OMDB_BASE_URL", buildConfigString("https://www.omdbapi.com/"))
     }
 
     flavorDimensions += "platform"
