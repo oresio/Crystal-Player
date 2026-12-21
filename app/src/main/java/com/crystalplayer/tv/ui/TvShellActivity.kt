@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.crystalplayer.tv.BuildConfig
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.data.OmdbClient
 import com.crystalplayer.tv.data.TmdbClient
