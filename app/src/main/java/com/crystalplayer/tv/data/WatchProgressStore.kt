@@ -21,6 +21,13 @@ class WatchProgressStore(context: Context) {
         prefs.edit().putString(item.id, obj.toString()).apply()
     }
 
+    fun getPositionMs(itemId: String): Long {
+        val raw = prefs.getString(itemId, null) ?: return 0L
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return 0L
+        if (json.optInt("percent", 0) >= 97) return 0L
+        return json.optLong("positionMs", 0L).coerceAtLeast(0L)
+    }
+
     fun getContinueWatching(limit: Int = 30): List<HomePosterItem> =
         prefs.all.values.mapNotNull { raw ->
             val str = raw as? String ?: return@mapNotNull null
