@@ -23,8 +23,9 @@ val keystorePassword = propOrEnv("KEYSTORE_PASSWORD")
 val keyAlias = propOrEnv("KEY_ALIAS")
 val keyPassword = propOrEnv("KEY_PASSWORD")
 
+val keystoreFile = keystorePath.takeIf { it.isNotBlank() }?.let { file(it) }
 val hasReleaseSigning =
-    keystorePath.isNotBlank() &&
+    keystoreFile?.exists() == true &&
         keystorePassword.isNotBlank() &&
         keyAlias.isNotBlank() &&
         keyPassword.isNotBlank()
@@ -65,7 +66,7 @@ android {
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(keystorePath)
+                storeFile = requireNotNull(keystoreFile)
                 storePassword = keystorePassword
                 this.keyAlias = keyAlias
                 this.keyPassword = keyPassword
