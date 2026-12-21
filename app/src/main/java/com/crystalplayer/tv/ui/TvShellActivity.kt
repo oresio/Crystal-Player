@@ -24,16 +24,16 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
     private lateinit var playbackLauncher: PlaybackLauncher
 
     private val homeViewModel: HomeViewModel by lazy {
-        val repository = HomeRepository(
+        val repo = HomeRepository(
             tmdbClient = TmdbClient(),
             omdbClient = OmdbClient(),
-            catalogSource = null,
+            catalogSource = null, // Ligar aqui XtreamCatalogSource quando houver sessão ativa
             watchProgressStore = watchStore
         )
         ViewModelProvider(this, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                HomeViewModel(repository) as T
+                HomeViewModel(repo) as T
         })[HomeViewModel::class.java]
     }
 
@@ -48,13 +48,15 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
 
         val root = findViewById<FrameLayout>(R.id.tv_shell_root)
         CrystalEdgeToEdge.apply(window, root)
-        watchStore = WatchProgressStore(applicationContext)
 
+        watchStore = WatchProgressStore(applicationContext)
         playbackLauncher = PlaybackLauncher(
             context = this,
             watchStore = watchStore,
             playerLauncher = playerActivityLauncher,
-            onOpenSeries = { /* Fluxo de temporadas/episódios será ligado quando existir. */ }
+            onOpenSeries = { seriesItem ->
+                // TODO: abrir ecrã de temporadas/episódios (Xtream get_series_info)
+            }
         )
 
         topBar = findViewById(R.id.crystal_top_bar)
@@ -67,8 +69,8 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
                     CrystalTopBarView.Tab.SERIES -> Unit
                 }
             },
-            onSearchClick = { },
-            onProfileClick = { }
+            onSearchClick = { /* TODO: abrir pesquisa */ },
+            onProfileClick = { /* TODO: abrir perfil / credenciais Xtream */ }
         )
 
         if (savedInstanceState == null) {
@@ -84,7 +86,7 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
     }
 
     override fun loadPosterImage(target: ImageView, url: String) {
-        // O carregador de imagens será fornecido pela camada de apresentação.
+        // Substituir por Glide / Coil / Picasso no projeto
         target.tag = url
     }
 
