@@ -16,6 +16,12 @@ val keystorePassword = propOrEnv("KEYSTORE_PASSWORD")
 val keyAlias = propOrEnv("KEY_ALIAS")
 val keyPassword = propOrEnv("KEY_PASSWORD")
 
+val hasReleaseSigning =
+    keystorePath.isNotBlank() &&
+        keystorePassword.isNotBlank() &&
+        keyAlias.isNotBlank() &&
+        keyPassword.isNotBlank()
+
 android {
     namespace = "com.crystalplayer.tv"
     compileSdk = 35
@@ -27,9 +33,9 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        buildConfigField("String", "TMDB_API_KEY", "\"${propOrEnv("TMDB_API_KEY")}\"")
-        buildConfigField("String", "TMDB_ACCESS_TOKEN", "\"${propOrEnv("TMDB_ACCESS_TOKEN")}\"")
-        buildConfigField("String", "OMDB_API_KEY", "\"${propOrEnv("OMDB_API_KEY")}\"")
+        buildConfigField("String", "TMDB_API_KEY", "\"\${propOrEnv("TMDB_API_KEY")}\"")
+        buildConfigField("String", "TMDB_ACCESS_TOKEN", "\"\${propOrEnv("TMDB_ACCESS_TOKEN")}\"")
+        buildConfigField("String", "OMDB_API_KEY", "\"\${propOrEnv("OMDB_API_KEY")}\"")
         buildConfigField("String", "TMDB_BASE_URL", "\"https://api.themoviedb.org/3/\"")
         buildConfigField("String", "OMDB_BASE_URL", "\"https://www.omdbapi.com/\"")
     }
@@ -50,7 +56,7 @@ android {
     }
 
     signingConfigs {
-        if (keystorePath.isNotBlank()) {
+        if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(keystorePath)
                 storePassword = keystorePassword
