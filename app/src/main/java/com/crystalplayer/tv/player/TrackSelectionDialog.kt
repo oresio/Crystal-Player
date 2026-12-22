@@ -1,6 +1,7 @@
 package com.crystalplayer.tv.player
 
 import android.content.Context
+import android.app.Activity
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -41,6 +42,11 @@ class TrackSelectionDialog(
             .setNegativeButton("Fechar", null)
             .create()
         activeDialog = dialog
+        val returnFocus = (context as? Activity)?.currentFocus
+        dialog.setOnDismissListener {
+            activeDialog = null
+            returnFocus?.post { if (returnFocus.isShown) returnFocus.requestFocus() }
+        }
         dialog.setOnShowListener {
             dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
             dialog.window?.setLayout(dp(760), (context.resources.displayMetrics.heightPixels * 0.82f).toInt())
