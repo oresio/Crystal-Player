@@ -65,7 +65,6 @@ class CrystalShellActivity : AppCompatActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(R.layout.activity_crystal_shell)
-        BarGlassBlurHelper.applyCapsuleBlur(findViewById(R.id.ivNavCapsuleBlurBg))
         setupNavigation()
         setupTray()
         setupHeroActions()
@@ -611,7 +610,6 @@ class CrystalShellActivity : AppCompatActivity() {
         closeLivePlayer()
         closeVodPlayer()
         if (::heroController.isInitialized) heroController.release()
-        BarGlassBlurHelper.clearBlur(findViewById(R.id.ivNavCapsuleBlurBg))
         super.onDestroy()
     }
 }
