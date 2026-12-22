@@ -9,8 +9,9 @@ import com.crystalplayer.tv.R
 /**
  * Crystal Player top navigation component.
  *
- * The visual hierarchy remains defined by view_crystal_top_bar.xml so the
- * same bar can be embedded by the Home, Shell and Player layouts.
+ * The visual hierarchy remains defined by view_crystal_top_bar.xml for
+ * the non-Shell screens. CrystalShellActivity uses the separate glass layout
+ * view_crystal_top_bar_glass.xml and binds its own navigation IDs.
  */
 class CrystalTopBarView @JvmOverloads constructor(
     context: Context,
