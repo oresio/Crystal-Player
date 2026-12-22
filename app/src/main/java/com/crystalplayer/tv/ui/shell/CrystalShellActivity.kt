@@ -3,6 +3,7 @@ package com.crystalplayer.tv.ui.shell
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.view.KeyEvent
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -11,9 +12,11 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.media3.ui.PlayerView
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.epg.ChannelEpgNowNext
 import com.crystalplayer.tv.epg.EpgCacheRepository
+import com.crystalplayer.tv.player.LivePlaybackController
 import com.crystalplayer.tv.ui.catalog.MediaTrayAdapter
 import com.crystalplayer.tv.xtream.MediaCatalogItem
 import com.crystalplayer.tv.xtream.MediaKind
@@ -25,6 +28,10 @@ class CrystalShellActivity : AppCompatActivity() {
     private lateinit var heroController: HeroBannerController
     private lateinit var trayAdapter: MediaTrayAdapter
     private var focusedItem: MediaCatalogItem? = null
+    private var catalogItems: List<MediaCatalogItem> = emptyList()
+    private var focusedCardView: View? = null
+    private var liveController: LivePlaybackController? = null
+    private var liveLayer: FrameLayout? = null
     private val epgRepo by lazy { EpgCacheRepository(cacheDir) }
 
     override fun onCreate(state: Bundle?) {
@@ -74,12 +81,13 @@ class CrystalShellActivity : AppCompatActivity() {
             setPadding(4.dp(), 4.dp(), 4.dp(), 8.dp())
             isFocusable = false
         }
-        trayAdapter = MediaTrayAdapter(::bindHeroFromItem, ::onItemPlay, ::epgForItem)
+        trayAdapter = MediaTrayAdapter({ item -> focusedCardView = recycler.findFocus() ?: focusedCardView; bindHeroFromItem(item) }, ::onItemPlay, ::epgForItem)
         recycler.adapter = trayAdapter
         container.addView(recycler)
     }
 
     fun submitCatalogItems(items: List<MediaCatalogItem>) {
+        catalogItems = items.toList()
         trayAdapter.submitList(items)
     }
 
@@ -119,7 +127,69 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private fun onItemPlay(item: MediaCatalogItem) {
-        Toast.makeText(this, getString(R.string.media_play_not_ready), Toast.LENGTH_SHORT).show()
+        if (item.kind != MediaKind.LIVE) {
+            Toast.makeText(this, getString(R.string.media_play_not_ready), Toast.LENGTH_SHORT).show()
+            return
+        }
+        openLivePlayer(item)
+    }
+
+    private fun openLivePlayer(item: MediaCatalogItem) {
+        closeLivePlayer()
+        val root = findViewById<FrameLayout>(R.id.shellRoot)
+        val layer = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            isFocusable = true
+            isFocusableInTouchMode = true
+        }
+        val playerView = PlayerView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            useController = false
+            keepScreenOn = true
+            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+        }
+        layer.addView(playerView)
+        val overlay = layoutInflater.inflate(R.layout.view_crystal_live_overlay, layer, false)
+        layer.addView(overlay)
+        root.addView(layer)
+        liveLayer = layer
+        liveController = LivePlaybackController(
+            this, playerView, overlay,
+            onRequestChannelList = {
+                closeLivePlayer()
+                focusedCardView?.requestFocus()
+            },
+            onExitPlayer = {
+                closeLivePlayer()
+                focusedCardView?.requestFocus()
+            }
+        ).also { controller ->
+            val liveQueue = catalogItems.filter { it.kind == MediaKind.LIVE && it.streamUrl.isNotBlank() }
+            controller.setQueue(liveQueue)
+            controller.playChannel(item, epgForItem(item))
+        }
+        layer.requestFocus()
+    }
+
+    private fun closeLivePlayer() {
+        liveController?.release()
+        liveController = null
+        liveLayer?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        liveLayer = null
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (liveController?.handleKeyEvent(event) == true) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onStop() {
+        closeLivePlayer()
+        super.onStop()
     }
 
     private fun onSectionSelected(index: Int) {
@@ -129,6 +199,7 @@ class CrystalShellActivity : AppCompatActivity() {
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        closeLivePlayer()
         if (::heroController.isInitialized) heroController.release()
         BarGlassBlurHelper.clearBlur(findViewById(R.id.ivNavCapsuleBlurBg))
         super.onDestroy()
