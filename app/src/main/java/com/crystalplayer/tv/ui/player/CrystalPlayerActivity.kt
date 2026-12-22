@@ -25,6 +25,11 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.DefaultTimeBar
+import androidx.media3.ui.TimeBar
+import com.crystalplayer.tv.player.PlayerSideMenuController
+import com.crystalplayer.tv.player.TrackChoice
+import com.crystalplayer.tv.player.ResizeModePref
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -80,6 +85,13 @@ class CrystalPlayerActivity : AppCompatActivity() {
     private lateinit var tvDuration: TextView
     private lateinit var seekBar: SeekBar
     private lateinit var vodControlsRow: LinearLayout
+    private var vodOverlay: View? = null
+    private var vodTimeBar: DefaultTimeBar? = null
+    private var vodElapsed: TextView? = null
+    private var vodPlayPause: ImageButton? = null
+    private var vodMenu: PlayerSideMenuController? = null
+    private var vodFocusOrigin: View? = null
+    private val vodTrackGroups = mutableMapOf<String, Pair<Tracks.Group, Int>>()
 
     private val handler = Handler(Looper.getMainLooper())
     private var isLiveTv = false
@@ -93,7 +105,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
     private val liveEpgSource = XtreamLiveEpgSource()
 
     private val hideHudRunnable = Runnable {
-        if (!isChannelDrawerOpen() && !isTracksDrawerOpen()) hudOverlay.visibility = View.GONE
+        if (!isLiveTv && vodOverlay != null) vodOverlay?.visibility = View.GONE else if (!isChannelDrawerOpen() && !isTracksDrawerOpen()) hudOverlay.visibility = View.GONE
     }
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -117,6 +129,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
         setupPlayer(streamUrl)
         setupHud(intent.getStringExtra(EXTRA_TITLE).orEmpty(), intent.getStringExtra(EXTRA_META_OR_EPG).orEmpty())
         setupDrawers()
+        if (!isLiveTv) setupVodOverlay()
         if (isLiveTv) {
             loadChannelsIntoDrawer()
             channels.firstOrNull()?.let { first ->
@@ -156,6 +169,8 @@ class CrystalPlayerActivity : AppCompatActivity() {
         playerView.resizeMode = prefs.resizeMode.media3Mode
         playerView.player = player
         player.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) { updateVodTechnicalBadges() }
+            override fun onIsPlayingChanged(isPlaying: Boolean) { updateVodPlayIcon() }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == androidx.media3.common.Player.STATE_ENDED && !isLiveTv) {
                     playbackPrefsStore.clearResumePosition(mediaKey)
@@ -232,7 +247,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
                 width = dp(132); height = dp(84)
             }
         } else {
-            viewLeftAccentBar.visibility = View.VISIBLE
+            viewLeftAccentBar.visibility = View.GONE
             tvBadgeLive.visibility = View.GONE
             vodControlsRow.visibility = View.VISIBLE
             seekBar.isEnabled = true
@@ -263,6 +278,165 @@ class CrystalPlayerActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(sb: SeekBar?) { handler.removeCallbacks(hideHudRunnable) }
             override fun onStopTrackingTouch(sb: SeekBar?) { resetHudTimer() }
         })
+    }
+
+
+    private fun setupVodOverlay() {
+        val root = findViewById<FrameLayout>(R.id.playerRoot)
+        val overlay = LayoutInflater.from(this).inflate(R.layout.view_crystal_vod_overlay, root, false)
+        root.addView(overlay)
+        vodOverlay = overlay
+        hudOverlay.visibility = View.GONE
+        viewLeftAccentBar.visibility = View.GONE
+        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+        overlay.findViewById<TextView>(R.id.tvHeaderTitle).text = title
+        overlay.findViewById<TextView>(R.id.tvTitle).text = title
+        overlay.findViewById<TextView>(R.id.tvSubtitle).text = intent.getStringExtra(EXTRA_META_OR_EPG).orEmpty()
+        vodElapsed = overlay.findViewById(R.id.tvElapsed)
+        vodPlayPause = overlay.findViewById(R.id.btnPlayPause)
+        loadCrystalImage(overlay.findViewById(R.id.ivArtwork), intent.getStringExtra(EXTRA_ARTWORK_URL))
+        loadCrystalImage(overlay.findViewById(R.id.ivHeaderLogo), intent.getStringExtra(EXTRA_CLEAR_LOGO_URL), true)
+        overlay.findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        overlay.findViewById<View>(R.id.btnRew10).setOnClickListener { seekVod(-10000L) }
+        overlay.findViewById<View>(R.id.btnFwd10).setOnClickListener { seekVod(10000L) }
+        overlay.findViewById<ImageButton>(R.id.btnPrev).setOnClickListener {
+            if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0L)
+        }
+        overlay.findViewById<ImageButton>(R.id.btnNext).setOnClickListener {
+            if (player.hasNextMediaItem()) player.seekToNextMediaItem()
+        }
+        vodPlayPause?.setOnClickListener { if (player.isPlaying) player.pause() else player.play(); updateVodPlayIcon() }
+        val timeBar = overlay.findViewById<DefaultTimeBar>(R.id.vodTimeBar)
+        vodTimeBar = timeBar
+        timeBar.addListener(object : TimeBar.OnScrubListener {
+            override fun onScrubStart(timeBar: TimeBar, position: Long) { handler.removeCallbacks(hideHudRunnable) }
+            override fun onScrubMove(timeBar: TimeBar, position: Long) {}
+            override fun onScrubStop(timeBar: TimeBar, position: Long, canceled: Boolean) {
+                if (!canceled) player.seekTo(position)
+                resetHudTimer()
+            }
+        })
+        val drawer = overlay.findViewById<View>(R.id.drawerPlayerMenu)
+        val rv = overlay.findViewById<RecyclerView>(R.id.rvDrawerItems)
+        rv.layoutManager = LinearLayoutManager(this)
+        vodMenu = PlayerSideMenuController(
+            drawer, overlay.findViewById(R.id.tvDrawerTitle), overlay.findViewById(R.id.tvDrawerSubtitle),
+            rv, overlay.findViewById(R.id.layoutDrawerConfirmBar), overlay.findViewById(R.id.btnDrawerConfirm),
+            overlay.findViewById(R.id.btnDrawerCancel), overlay.findViewById(R.id.tvDrawerHint),
+            ::applyVodTrackSelections,
+            {
+                vodFocusOrigin?.takeIf { it.isShown }?.requestFocus()
+                vodFocusOrigin = null
+                resetHudTimer()
+            }
+        )
+        overlay.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_MENU) {
+                openVodSettings(overlay.findViewById(R.id.btnPlayPause)); true
+            } else false
+        }
+        updateVodPlayIcon()
+        updateVodTechnicalBadges()
+    }
+
+    private fun seekVod(delta: Long) {
+        val max = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+        player.seekTo((player.currentPosition + delta).coerceIn(0L, max))
+        resetHudTimer()
+    }
+
+    private fun updateVodPlayIcon() {
+        vodPlayPause?.setImageResource(if (player.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+    }
+
+    private fun updateVodTechnicalBadges() {
+        val groups = player.currentTracks.groups
+        val vg = groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
+        val ag = groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO }
+        val vf = vg?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } }
+        val af = ag?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } }
+        val labels = mutableListOf<String>()
+        if (vf != null && vf.height > 0) labels.add(vf.height.toString() + "p")
+        af?.language?.let { labels.add(it.uppercase(Locale.getDefault())) }
+        vodOverlay?.findViewById<TextView>(R.id.tvTechBadges)?.text = labels.distinct().joinToString(" · ")
+    }
+
+    private fun openVodTracks(anchor: View) {
+        vodFocusOrigin = anchor
+        vodTrackGroups.clear()
+        var audioCurrent: String? = null
+        var textCurrent: String? = null
+        val choices = mutableListOf<TrackChoice>()
+        choices.add(TrackChoice("text_off", "Desativar legendas", true, true))
+        player.currentTracks.groups.forEachIndexed { gi, group ->
+            if (group.type != C.TRACK_TYPE_AUDIO && group.type != C.TRACK_TYPE_TEXT) return@forEachIndexed
+            for (ti in 0 until group.length) {
+                val id = "track_" + gi + "_" + ti
+                vodTrackGroups[id] = group to ti
+                val format = group.getTrackFormat(ti)
+                val label = listOfNotNull(format.language?.uppercase(Locale.getDefault()), format.label, format.codecs)
+                    .distinct().joinToString(" · ").ifBlank { "Faixa " + (ti + 1) }
+                val subtitle = group.type == C.TRACK_TYPE_TEXT
+                choices.add(TrackChoice(id, label, subtitle))
+                if (group.isTrackSelected(ti)) {
+                    if (subtitle) textCurrent = id else audioCurrent = id
+                }
+            }
+        }
+        vodMenu?.openAudioSubtitles(intent.getStringExtra(EXTRA_TITLE).orEmpty(), audioCurrent, textCurrent)
+        setVodChoices(choices) { choice -> vodMenu?.setPendingTrack(choice) }
+        handler.removeCallbacks(hideHudRunnable)
+    }
+
+    private fun applyVodTrackSelections(audioId: String?, subtitleId: String?) {
+        val builder = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subtitleId == null)
+        vodTrackGroups[audioId]?.let { builder.setOverrideForType(TrackSelectionOverride(it.first.mediaTrackGroup, it.second)) }
+        vodTrackGroups[subtitleId]?.let { builder.setOverrideForType(TrackSelectionOverride(it.first.mediaTrackGroup, it.second)) }
+        player.trackSelectionParameters = builder.build()
+    }
+
+    private fun openVodSettings(anchor: View) {
+        vodFocusOrigin = anchor
+        vodMenu?.openPlaybackSettings(intent.getStringExtra(EXTRA_TITLE).orEmpty())
+        val actions = listOf<Pair<String, () -> Unit>>(
+            "Velocidade · 0,75x" to { player.setPlaybackSpeed(0.75f) },
+            "Velocidade · 1,0x" to { player.setPlaybackSpeed(1f) },
+            "Velocidade · 1,25x" to { player.setPlaybackSpeed(1.25f) },
+            "Velocidade · 1,5x" to { player.setPlaybackSpeed(1.5f) },
+            "Imagem · Fit" to { setVodResize(ResizeModePref.FIT) },
+            "Imagem · Fill" to { setVodResize(ResizeModePref.FILL) },
+            "Imagem · Zoom" to { setVodResize(ResizeModePref.ZOOM) },
+            "Estatísticas do decoder" to { showVodStats() }
+        )
+        setVodChoices(actions.mapIndexed { i, action -> TrackChoice("setting_" + i, action.first, false) }) { choice ->
+            val index = choice.id.substringAfterLast('_').toIntOrNull() ?: return@setVodChoices
+            actions.getOrNull(index)?.second?.invoke()
+            vodMenu?.close()
+        }
+        handler.removeCallbacks(hideHudRunnable)
+    }
+
+    private fun setVodResize(mode: ResizeModePref) {
+        playerView.resizeMode = mode.media3Mode
+        getSharedPreferences("crystal_settings", MODE_PRIVATE).edit().putString("resize", mode.name).apply()
+    }
+
+    private fun showVodStats() {
+        val video = player.videoFormat
+        val audio = player.audioFormat
+        val message = "Estado: " + player.playbackState + "\nVídeo: " +
+            (video?.let { it.width.toString() + "×" + it.height + " · " + (it.codecs ?: "codec n/d") } ?: "indisponível") +
+            "\nÁudio: " + (audio?.let { it.codecs ?: it.sampleMimeType ?: "codec n/d" } ?: "indisponível")
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Estatísticas de reprodução")
+            .setMessage(message).setPositiveButton("Fechar", null).show()
+    }
+
+    private fun setVodChoices(items: List<TrackChoice>, onClick: (TrackChoice) -> Unit) {
+        val rv = vodOverlay?.findViewById<RecyclerView>(R.id.rvDrawerItems) ?: return
+        rv.adapter = VodTrackChoiceAdapter(items, onClick)
+        rv.requestFocus()
     }
 
     private fun setupDrawers() {
@@ -384,7 +558,9 @@ class CrystalPlayerActivity : AppCompatActivity() {
                     showHud(); return true
                 }
                 KeyEvent.KEYCODE_BACK -> {
+                    if (vodMenu?.isOpen() == true) { vodMenu?.close(); return true }
                     if (isChannelDrawerOpen() || isTracksDrawerOpen()) { closeDrawers(); showHud(); return true }
+                    if (!isLiveTv && vodOverlay?.visibility == View.VISIBLE) { vodOverlay?.visibility = View.GONE; return true }
                     if (hudOverlay.visibility == View.VISIBLE) { hudOverlay.visibility = View.GONE; return true }
                 }
             }
@@ -395,7 +571,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
     private fun isChannelDrawerOpen() = channelDrawer.visibility == View.VISIBLE
     private fun isTracksDrawerOpen() = tracksDrawer.visibility == View.VISIBLE
     private fun closeDrawers() { channelDrawer.visibility = View.GONE; tracksDrawer.visibility = View.GONE }
-    private fun showHud() { hudOverlay.visibility = View.VISIBLE; resetHudTimer() }
+    private fun showHud() { if (!isLiveTv && vodOverlay != null) vodOverlay?.visibility = View.VISIBLE else hudOverlay.visibility = View.VISIBLE; resetHudTimer() }
     private fun resetHudTimer() {
         handler.removeCallbacks(hideHudRunnable)
         handler.postDelayed(hideHudRunnable, 6000L)
@@ -403,11 +579,15 @@ class CrystalPlayerActivity : AppCompatActivity() {
 
     private fun updateClockAndProgress() {
         tvClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        vodElapsed?.text = formatDuration(player.currentPosition.coerceAtLeast(0L))
         val pos = player.currentPosition.coerceAtLeast(0L)
         val dur = player.duration.takeIf { it > 0 } ?: 0L
         tvPosition.text = formatDuration(pos)
         tvDuration.text = if (dur > 0) formatDuration(dur) else ""
         if (dur > 0 && !isLiveTv) {
+            vodTimeBar?.setDuration(dur)
+            vodTimeBar?.setPosition(pos)
+            vodTimeBar?.setBufferedPosition(player.bufferedPosition.coerceAtLeast(pos))
             seekBar.progress = ((pos * 1000L) / dur).toInt().coerceIn(0, 1000)
             val end = Date(System.currentTimeMillis() + (dur - pos).coerceAtLeast(0L))
             tvEndsAt.text = "Termina às " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(end)
@@ -458,6 +638,32 @@ class CrystalPlayerActivity : AppCompatActivity() {
         const val EXTRA_RESUME_POSITION_MS = "extra_resume_position_ms"
 
     }
+}
+
+private class VodTrackChoiceAdapter(
+    private val items: List<TrackChoice>,
+    private val onClick: (TrackChoice) -> Unit
+) : RecyclerView.Adapter<VodTrackChoiceAdapter.VH>() {
+    class VH(val label: TextView) : RecyclerView.ViewHolder(label)
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val view = TextView(parent.context).apply {
+            layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (54 * resources.displayMetrics.density).toInt())
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(18, 0, 12, 0)
+            textSize = 15f
+            setTextColor(0xFFF8FAFC.toInt())
+            isFocusable = true
+            isClickable = true
+            background = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.bg_player_option_row)
+        }
+        return VH(view)
+    }
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val item = items[position]
+        holder.label.text = item.label
+        holder.label.setOnClickListener { onClick(item) }
+    }
+    override fun getItemCount() = items.size
 }
 
 private class ChannelAdapter(
