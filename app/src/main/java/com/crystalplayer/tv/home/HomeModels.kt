@@ -17,7 +17,8 @@ data class HomePosterItem(
     val progressPercent: Int? = null,
     val tmdbId: String? = null,
     val year: String? = null,
-    val addedTimestampSec: Long = 0L
+    val addedTimestampSec: Long = 0L,
+    val categoryId: String? = null
 )
 
 data class HomeRow(val type: HomeRowType, val title: String, val items: List<HomePosterItem>) {
