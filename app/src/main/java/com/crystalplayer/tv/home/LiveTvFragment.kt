@@ -51,6 +51,7 @@ class LiveTvFragment : Fragment() {
     private var drawer: LinearLayout? = null
     private var channelsAdapter: LiveChannelAdapter? = null
     private var categoriesAdapter: LiveCategoryAdapter? = null
+    private var categoryBackCallback: OnBackPressedCallback? = null
     private var muted = true
     private var paused = false
     private var favorite = false
@@ -130,11 +131,9 @@ class LiveTvFragment : Fragment() {
                 closeCategoryDrawer(rvChannels); true
             } else false
         }
-        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(false) {
+        categoryBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() { closeCategoryDrawer(rvChannels) }
-        }).also { callback ->
-            drawer?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> callback.isEnabled = drawer?.visibility == View.VISIBLE }
-        }
+        }.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
         rvCategories.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 closeCategoryDrawer(rvChannels); true
@@ -270,14 +269,16 @@ class LiveTvFragment : Fragment() {
     }
 
     private fun openCategoryDrawer(rv: RecyclerView) {
+        categoryBackCallback?.setEnabled(true)
         drawer?.visibility = View.VISIBLE
-        drawer?.translationX = -dp(250)
+        drawer?.translationX = -dp(250).toFloat()
         drawer?.animate()?.translationX(0f)?.setDuration(180)?.start()
         rv.post { rv.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
     }
 
     private fun closeCategoryDrawer(rv: RecyclerView) {
-        drawer?.animate()?.translationX(-dp(250))?.setDuration(150)?.withEndAction {
+        drawer?.animate()?.translationX(-dp(250).toFloat())?.setDuration(150)?.withEndAction {
+            categoryBackCallback?.setEnabled(false)
             drawer?.visibility = View.GONE
             drawer?.translationX = 0f
             rv.requestFocus()
