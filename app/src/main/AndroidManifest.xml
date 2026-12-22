@@ -42,6 +42,11 @@
             android:screenOrientation="landscape" />
 
         <activity
+            android:name=".ui.series.SeriesDetailsActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <activity
             android:name=".ui.player.CrystalPlayerActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|screenSize|smallestScreenSize|uiMode"
             android:exported="false"
