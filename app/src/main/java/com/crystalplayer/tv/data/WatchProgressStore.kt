@@ -21,6 +21,8 @@ class WatchProgressStore(context: Context) {
         prefs.edit().putString(item.id, obj.toString()).apply()
     }
 
+    fun clear() { prefs.edit().clear().apply() }
+
     fun getPositionMs(itemId: String): Long {
         val raw = prefs.getString(itemId, null) ?: return 0L
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return 0L
