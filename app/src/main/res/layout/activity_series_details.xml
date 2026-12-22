@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#060A12"
+    android:paddingStart="28dp" android:paddingEnd="28dp" android:paddingTop="24dp" android:paddingBottom="20dp">
+    <TextView android:id="@+id/tvSeriesTitle" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:textColor="#F8FAFC"
+        android:textSize="26sp" android:textStyle="bold" />
+    <TextView android:id="@+id/tvSeriesOverview" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="6dp"
+        android:textColor="#94A3B8" android:textSize="15sp" android:maxLines="3" />
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvSeasons"
+        android:layout_width="match_parent" android:layout_height="52dp"
+        android:layout_marginTop="18dp" android:clipToPadding="false" />
+    <TextView android:id="@+id/tvEpisodesHeading" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="14dp"
+        android:text="EPISÓDIOS" android:textColor="#38BDF8"
+        android:textSize="14sp" android:textStyle="bold" />
+    <TextView android:id="@+id/tvSeriesState" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="12dp"
+        android:textColor="#F8FAFC" android:textSize="16sp" android:visibility="gone" />
+    <Button android:id="@+id/btnRetrySeries" android:layout_width="wrap_content"
+        android:layout_height="48dp" android:layout_marginTop="8dp"
+        android:text="Repetir" android:visibility="gone" />
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvEpisodes"
+        android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="8dp"
+        android:clipToPadding="false" />
+</LinearLayout>
