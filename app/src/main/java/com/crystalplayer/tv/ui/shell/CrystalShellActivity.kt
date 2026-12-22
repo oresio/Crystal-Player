@@ -17,7 +17,6 @@ import com.crystalplayer.tv.epg.EpgCacheRepository
 import com.crystalplayer.tv.ui.catalog.MediaTrayAdapter
 import com.crystalplayer.tv.xtream.MediaCatalogItem
 import com.crystalplayer.tv.xtream.MediaKind
-import com.crystalplayer.tv.xtream.XtreamCredentialsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -25,6 +24,7 @@ import kotlinx.coroutines.withContext
 class CrystalShellActivity : AppCompatActivity() {
     private lateinit var heroController: HeroBannerController
     private lateinit var trayAdapter: MediaTrayAdapter
+    private var focusedItem: MediaCatalogItem? = null
     private val epgRepo by lazy { EpgCacheRepository(cacheDir) }
 
     override fun onCreate(state: Bundle?) {
@@ -83,12 +83,7 @@ class CrystalShellActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val count = withContext(Dispatchers.IO) { epgRepo.loadFromCache() }
             trayAdapter.refreshEpg()
-            if (count > 0) {
-                // A focused channel may have been bound before the cache finished loading.
-                findViewById<View>(R.id.shellTrayContainer).post {
-                    // The focused card will rebind its Hero on the next focus event.
-                }
-            }
+            if (count > 0) focusedItem?.let(::bindHeroFromItem)
         }
     }
 
@@ -100,6 +95,7 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private fun bindHeroFromItem(item: MediaCatalogItem) {
+        focusedItem = item
         val baseOverview = item.overview
         val nowNext = epgForItem(item)
         val epgLines = if (item.kind == MediaKind.LIVE && nowNext != null) {
