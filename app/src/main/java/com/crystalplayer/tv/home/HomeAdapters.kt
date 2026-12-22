@@ -75,6 +75,8 @@ class HomeRowsAdapter(
         val row = rows[position]
         holder.title.text = row.title
         holder.recyclerView.setRecycledViewPool(sharedPool)
+        holder.recyclerView.isNestedScrollingEnabled = false
+        holder.recyclerView.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         holder.recyclerView.layoutManager =
             LinearLayoutManager(holder.itemView.context, LinearLayoutManager.HORIZONTAL, false)
         holder.recyclerView.adapter = HomePosterAdapter(
