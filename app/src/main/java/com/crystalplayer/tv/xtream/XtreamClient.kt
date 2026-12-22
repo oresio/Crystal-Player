@@ -187,11 +187,18 @@ class XtreamClient(
     private suspend fun fetchArray(url: String): List<JSONObject> = withContext(Dispatchers.IO) {
         val conn = open(url)
         try {
-            if (conn.responseCode !in 200..299) return@withContext emptyList()
-            val array = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
+                throw XtreamHttpException(code, detail?.take(240).orEmpty())
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val array = try {
+                JSONArray(body)
+            } catch (error: org.json.JSONException) {
+                throw XtreamParseException("Resposta JSON inválida do catálogo.", error)
+            }
             List(array.length()) { array.optJSONObject(it) }.filterNotNull()
-        } catch (_: Exception) {
-            emptyList()
         } finally {
             conn.disconnect()
         }
@@ -231,3 +238,10 @@ class XtreamClient(
     private fun enc(value: String): String =
         java.net.URLEncoder.encode(value, Charsets.UTF_8.name())
 }
+
+
+class XtreamHttpException(val statusCode: Int, detail: String) :
+    java.io.IOException("Erro HTTP " + statusCode + if (detail.isBlank()) "" else ": " + detail)
+
+class XtreamParseException(message: String, cause: Throwable? = null) :
+    java.io.IOException(message, cause)
