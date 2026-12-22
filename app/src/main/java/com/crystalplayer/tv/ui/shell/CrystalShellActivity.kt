@@ -249,16 +249,13 @@ class CrystalShellActivity : AppCompatActivity() {
             val emptyCategories = categoryStates
                 .filter { (_, state) -> state is CatalogLoadState.Empty }
                 .map { (label, _) -> label }
-            if (errors.isNotEmpty()) {
-                catalogStatus.text = errors.joinToString("  •  ") +
+            val statusMessages = errors.toMutableList()
+            if (emptyCategories.isNotEmpty()) {
+                statusMessages += "Sem resultados Xtream em: ${emptyCategories.joinToString(", ")}."
+            }
+            if (statusMessages.isNotEmpty()) {
+                catalogStatus.text = statusMessages.joinToString("  •  ") +
                     if (allCatalogItems.isNotEmpty()) "  ·  Os conteúdos anteriormente carregados foram mantidos." else ""
-                catalogStatus.visibility = View.VISIBLE
-            } else if (emptyCategories.isNotEmpty()) {
-                catalogStatus.text = if (allCatalogItems.isEmpty()) {
-                    "A conta ligou, mas o Xtream não devolveu conteúdos para: ${emptyCategories.joinToString(", ")}."
-                } else {
-                    "Sem resultados Xtream em: ${emptyCategories.joinToString(", ")}. As restantes categorias continuam disponíveis."
-                }
                 catalogStatus.visibility = View.VISIBLE
             } else {
                 catalogStatus.visibility = View.GONE
