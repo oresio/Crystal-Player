@@ -53,9 +53,9 @@ jobs:
       - name: Assert no APK or AAB was produced
         if: always()
         run: |
-          if find app/build/outputs -type f \\( -name "*.apk" -o -name "*.aab" \\) 2>/dev/null | grep -q .; then
+          if find app/build/outputs -type f \( -name "*.apk" -o -name "*.aab" \) 2>/dev/null | grep -q .; then
             echo "Unexpected package artifact found; validation must not package APK/AAB files."
-            find app/build/outputs -type f \\( -name "*.apk" -o -name "*.aab" \\)
+            find app/build/outputs -type f \( -name "*.apk" -o -name "*.aab" \)
             exit 1
           fi
           echo "No APK/AAB artifacts were generated."
