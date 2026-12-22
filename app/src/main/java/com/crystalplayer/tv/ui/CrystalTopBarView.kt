@@ -42,7 +42,7 @@ class CrystalTopBarView @JvmOverloads constructor(
         navSearch.setOnClickListener { onSearchClick?.invoke() }
         navSearch.setOnFocusChangeListener { v, focused ->
             v.animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f).setDuration(120).start()
-            v.setTextColor(if (focused) 0xFF060A12.toInt() else 0xFFE2E8F0.toInt())
+            (v as TextView).setTextColor(if (focused) 0xFF060A12.toInt() else 0xFFE2E8F0.toInt())
         }
         btnProfile.setOnClickListener { onProfileClick?.invoke() }
         elevation = dp(12).toFloat()
@@ -71,7 +71,7 @@ class CrystalTopBarView @JvmOverloads constructor(
         }
         view.setOnFocusChangeListener { v, focused ->
             v.animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f).setDuration(120).start()
-            v.setTextColor(if (focused || v.isSelected) 0xFF060A12.toInt() else 0xFFE2E8F0.toInt())
+            (v as TextView).setTextColor(if (focused || v.isSelected) 0xFF060A12.toInt() else 0xFFE2E8F0.toInt())
         }
     }
 
