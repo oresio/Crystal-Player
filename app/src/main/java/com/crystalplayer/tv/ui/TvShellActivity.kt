@@ -12,6 +12,9 @@ import com.crystalplayer.tv.BuildConfig
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.data.OmdbClient
 import com.crystalplayer.tv.data.TmdbClient
+import com.crystalplayer.tv.data.XtreamCatalogSource
+import com.crystalplayer.tv.data.XtreamCredentials as CatalogXtreamCredentials
+import com.crystalplayer.tv.data.xtream.XtreamCredentialsStore
 import com.crystalplayer.tv.data.WatchProgressStore
 import com.crystalplayer.tv.home.HomeFragment
 import com.crystalplayer.tv.home.HomePosterItem
@@ -28,7 +31,15 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
         val repo = HomeRepository(
             tmdbClient = TmdbClient(),
             omdbClient = OmdbClient(),
-            catalogSource = null, // Ligar aqui XtreamCatalogSource quando houver sessão ativa
+            catalogSource = XtreamCredentialsStore(applicationContext).load()?.let { credentials ->
+                XtreamCatalogSource(
+                    CatalogXtreamCredentials(
+                        baseUrl = credentials.serverUrl,
+                        username = credentials.username,
+                        password = credentials.password
+                    )
+                )
+            }
             watchProgressStore = watchStore
         )
         ViewModelProvider(this, object : ViewModelProvider.Factory {
