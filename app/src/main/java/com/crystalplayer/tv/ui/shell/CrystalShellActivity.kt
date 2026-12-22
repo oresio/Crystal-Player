@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.util.Log
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -210,9 +211,9 @@ class CrystalShellActivity : AppCompatActivity() {
             }
 
             val bundle = supervisorScope {
-                val live = async(Dispatchers.IO) { loadCatalogState { xtreamClient.fetchLiveStreams(creds) } }
-                val vod = async(Dispatchers.IO) { loadCatalogState { xtreamClient.fetchVodStreams(creds) } }
-                val series = async(Dispatchers.IO) { loadCatalogState { xtreamClient.fetchSeries(creds) } }
+                val live = async(Dispatchers.IO) { loadCatalogState("LIVE") { xtreamClient.fetchLiveStreams(creds) } }
+                val vod = async(Dispatchers.IO) { loadCatalogState("VOD") { xtreamClient.fetchVodStreams(creds) } }
+                val series = async(Dispatchers.IO) { loadCatalogState("SERIES") { xtreamClient.fetchSeries(creds) } }
                 XtreamCatalogBundle(live.await(), vod.await(), series.await())
             }
 
@@ -233,11 +234,17 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private suspend fun loadCatalogState(
+        category: String,
         fetch: suspend () -> List<MediaCatalogItem>
     ): CatalogLoadState<MediaCatalogItem> = try {
         val items = fetch()
-        if (items.isEmpty()) CatalogLoadState.Empty()
-        else CatalogLoadState.Success(items)
+        if (items.isEmpty()) {
+            Log.i(SHELL_TAG, "catalog_state category=$category state=EMPTY item_count=0")
+            CatalogLoadState.Empty()
+        } else {
+            Log.i(SHELL_TAG, "catalog_state category=$category state=SUCCESS item_count=${items.size}")
+            CatalogLoadState.Success(items)
+        }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (error: Exception) {
@@ -252,6 +259,10 @@ class CrystalShellActivity : AppCompatActivity() {
             is IOException -> CatalogLoadState.FailureKind.NETWORK
             else -> CatalogLoadState.FailureKind.NETWORK
         }
+        Log.w(
+            SHELL_TAG,
+            "catalog_state category=$category state=ERROR failure=${kind.name} http=${(error as? XtreamHttpException)?.statusCode ?: 0}"
+        )
         CatalogLoadState.Error(
             kind,
             error.message?.takeIf { it.isNotBlank() } ?: "Falha ao carregar catálogo ($kind).",
@@ -628,5 +639,9 @@ class CrystalShellActivity : AppCompatActivity() {
         closeVodPlayer()
         if (::heroController.isInitialized) heroController.release()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val SHELL_TAG = "CrystalShell"
     }
 }
