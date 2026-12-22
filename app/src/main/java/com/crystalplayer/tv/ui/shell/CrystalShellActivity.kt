@@ -57,6 +57,7 @@ class CrystalShellActivity : AppCompatActivity() {
         BarGlassBlurHelper.applyCapsuleBlur(findViewById(R.id.ivNavCapsuleBlurBg))
         setupNavigation()
         setupTray()
+        setupHeroActions()
         heroController = HeroBannerController(findViewById<ConstraintLayout>(R.id.heroBannerRoot), lifecycleScope)
         heroController.bind(HeroBannerUiModel("initial", getString(R.string.app_name), backdropLandscapeUrl = null))
         findViewById<View>(R.id.navHome).requestFocus()
@@ -86,6 +87,30 @@ class CrystalShellActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.btnSearch).setOnFocusChangeListener { view, focused ->
             view.animate().scaleX(if (focused) 1.05f else 1f)
                 .scaleY(if (focused) 1.05f else 1f).setDuration(120L).start()
+        }
+    }
+
+    private fun setupHeroActions() {
+        val watch = findViewById<TextView>(R.id.btnHeroWatch)
+        val details = findViewById<TextView>(R.id.btnHeroDetails)
+        listOf(watch, details).forEach { button ->
+            button.setOnFocusChangeListener { view, focused ->
+                view.animate().scaleX(if (focused) 1.06f else 1f)
+                    .scaleY(if (focused) 1.06f else 1f)
+                    .translationZ(if (focused) 10f else 0f).setDuration(120L).start()
+            }
+        }
+        watch.setOnClickListener { focusedItem?.let(::onItemPlay) }
+        details.setOnClickListener {
+            val item = focusedItem ?: return@setOnClickListener
+            val detailsText = listOfNotNull(item.year, item.genres, item.overview)
+                .filter { it.isNotBlank() }.joinToString("\\n\\n")
+                .ifBlank { "Não existe informação adicional disponível." }
+            AlertDialog.Builder(this)
+                .setTitle(item.title)
+                .setMessage(detailsText)
+                .setPositiveButton("Fechar", null)
+                .show()
         }
     }
 
