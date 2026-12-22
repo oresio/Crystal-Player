@@ -294,12 +294,19 @@ class CrystalShellActivity : AppCompatActivity() {
         navItems.forEach { id ->
             findViewById<View>(id).nextFocusDownId = heroWatch.id
         }
-        heroWatch.nextFocusUpId = (activeNavView ?: findViewById<View>(R.id.navHome)).id
-        heroDetails.nextFocusUpId = (activeNavView ?: findViewById<View>(R.id.navHome)).id
+        heroWatch.nextFocusUpId = navViewId(lastFocusedTab)
+        heroDetails.nextFocusUpId = navViewId(lastFocusedTab)
         heroWatch.nextFocusRightId = heroDetails.id
         heroDetails.nextFocusLeftId = heroWatch.id
         heroWatch.nextFocusDownId = trayRecycler.id
         heroDetails.nextFocusDownId = trayRecycler.id
+    }
+
+    private fun navViewId(tab: ShellTab): Int = when (tab) {
+        ShellTab.HOME -> R.id.navHome
+        ShellTab.LIVE -> R.id.navTv
+        ShellTab.VOD -> R.id.navMovies
+        ShellTab.SERIES -> R.id.navSeries
     }
 
     private fun tabForView(viewId: Int): ShellTab = when (viewId) {
@@ -335,8 +342,7 @@ class CrystalShellActivity : AppCompatActivity() {
         listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries).forEach { id ->
             findViewById<View>(id).isSelected = id == selectedId
         }
-        activeNavView = findViewById(selectedId)
-        heroWatch.nextFocusUpId = (activeNavView ?: findViewById<View>(R.id.navHome)).id
+        heroWatch.nextFocusUpId = navViewId(lastFocusedTab)
         heroDetails.nextFocusUpId = heroWatch.nextFocusUpId
         val downTarget = if (home) heroWatch.id else trayRecycler.id
         listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries).forEach { id ->
@@ -596,13 +602,6 @@ class CrystalShellActivity : AppCompatActivity() {
             2 -> ShellTab.VOD
             3 -> ShellTab.SERIES
             else -> ShellTab.HOME
-        }
-        lastFocusedTab = activeTab
-        activeNavView = when (activeTab) {
-            ShellTab.HOME -> findViewById(R.id.navHome)
-            ShellTab.LIVE -> findViewById(R.id.navTv)
-            ShellTab.VOD -> findViewById(R.id.navMovies)
-            ShellTab.SERIES -> findViewById(R.id.navSeries)
         }
         renderShellState()
     }
