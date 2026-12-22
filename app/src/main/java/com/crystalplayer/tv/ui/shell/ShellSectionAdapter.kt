@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.crystalplayer.tv.R
@@ -54,9 +55,17 @@ class ShellSectionAdapter(
     }
 
     fun submitSections(next: List<ShellSection>) {
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = sections.size
+            override fun getNewListSize() = next.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                sections[oldItemPosition].title == next[newItemPosition].title
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                sections[oldItemPosition] == next[newItemPosition]
+        })
         sections.clear()
         sections.addAll(next)
-        notifyDataSetChanged()
+        diff.dispatchUpdatesTo(this)
     }
 
     fun focusFirstAvailableItem() {
