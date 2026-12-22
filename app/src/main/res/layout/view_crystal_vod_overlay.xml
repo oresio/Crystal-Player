@@ -124,6 +124,11 @@
                         android:layout_marginStart="8dp" android:background="@drawable/bg_player_option_row"
                         android:focusable="true" android:gravity="center" android:text="↻ 10s"
                         android:textColor="#F8FAFC" android:textSize="12sp" />
+                    <TextView android:id="@+id/btnVodTracks" android:layout_width="wrap_content"
+                        android:layout_height="40dp" android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_player_option_row" android:focusable="true"
+                        android:gravity="center" android:paddingHorizontal="14dp"
+                        android:text="Áudio / Legendas" android:textColor="#F8FAFC" android:textSize="12sp" />
                 </LinearLayout>
             </LinearLayout>
             <androidx.media3.ui.DefaultTimeBar
