@@ -36,6 +36,8 @@ import com.crystalplayer.tv.data.xtream.XtreamLiveResult
 import com.crystalplayer.tv.data.xtream.LiveChannelsSession
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.player.WatchProgressTracker
+import com.crystalplayer.tv.player.PlaybackPrefsStore
+import com.crystalplayer.tv.player.buildCrystalPlayer
 import java.util.Date
 import java.util.Locale
 import java.text.SimpleDateFormat
@@ -84,6 +86,8 @@ class CrystalPlayerActivity : AppCompatActivity() {
     private var channels: List<LiveChannelItem> = emptyList()
     private var contentId: String = ""
     private var resumePositionMs: Long = 0L
+    private lateinit var playbackPrefsStore: PlaybackPrefsStore
+    private var mediaKey: String = ""
     private var progressTracker: WatchProgressTracker? = null
     private var channelAdapter: ChannelAdapter? = null
     private val liveEpgSource = XtreamLiveEpgSource()
@@ -106,6 +110,8 @@ class CrystalPlayerActivity : AppCompatActivity() {
         isLiveTv = intent.getBooleanExtra(EXTRA_IS_LIVE, false)
         contentId = intent.getStringExtra(EXTRA_CONTENT_ID).orEmpty()
         resumePositionMs = intent.getLongExtra(EXTRA_RESUME_POSITION_MS, 0L).coerceAtLeast(0L)
+        playbackPrefsStore = PlaybackPrefsStore(applicationContext)
+        mediaKey = stableMediaKey(contentId)
         val streamUrl = intent.getStringExtra(EXTRA_STREAM_URL).orEmpty()
         bindViews()
         setupPlayer(streamUrl)
@@ -144,13 +150,29 @@ class CrystalPlayerActivity : AppCompatActivity() {
     }
 
     private fun setupPlayer(streamUrl: String) {
-        player = ExoPlayer.Builder(this).build()
+        val prefs = playbackPrefsStore.read()
+        player = buildCrystalPlayer(this, prefs, isLiveTv)
         playerView.useController = false
+        playerView.resizeMode = prefs.resizeMode.media3Mode
         playerView.player = player
+        player.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == androidx.media3.common.Player.STATE_ENDED && !isLiveTv) {
+                    playbackPrefsStore.clearResumePosition(mediaKey)
+                }
+            }
+        })
         if (streamUrl.isNotBlank()) {
-            player.setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
+            val savedPosition = if (!isLiveTv && prefs.resumeEnabled) {
+                playbackPrefsStore.getResumePositionMs(mediaKey).takeIf { it > 0L } ?: resumePositionMs
+            } else 0L
+            val mediaItem = MediaItem.fromUri(Uri.parse(streamUrl))
+            if (!isLiveTv && prefs.resumeEnabled && savedPosition > 0L) {
+                player.setMediaItem(mediaItem, savedPosition)
+            } else {
+                player.setMediaItem(mediaItem)
+            }
             player.prepare()
-            applyInitialResumePosition()
             player.playWhenReady = true
         }
         if (!isLiveTv && contentId.isNotBlank()) {
@@ -169,14 +191,31 @@ class CrystalPlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyInitialResumePosition() {
-        if (isLiveTv) return
-        if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
-    }
-
     private fun persistWatchProgress() {
         if (isLiveTv || contentId.isBlank()) return
+        val duration = player.duration
+        val position = player.currentPosition
+        if (duration > 0L && position >= 0L) {
+            playbackPrefsStore.saveResumePositionMs(mediaKey, position, duration)
+        }
         progressTracker?.saveNow()
+    }
+
+    private fun stableMediaKey(rawId: String): String {
+        if (rawId.isBlank()) return ""
+        val episodeMarker = "_episode_"
+        if (rawId.startsWith("series_") && rawId.contains(episodeMarker)) {
+            val series = rawId.removePrefix("series_").substringBefore(episodeMarker)
+            val episode = rawId.substringAfter(episodeMarker)
+            return "ep_${series}_${episode}"
+        }
+        val vodId = rawId.removePrefix("xtream_movie_").removePrefix("vod_")
+        return "vod_$vodId"
+    }
+
+    private fun applyPlaybackPreferences() {
+        if (!::playerView.isInitialized) return
+        playerView.resizeMode = playbackPrefsStore.read().resizeMode.media3Mode
     }
 
     private fun setupHud(title: String, metaOrEpg: String) {
@@ -386,9 +425,15 @@ class CrystalPlayerActivity : AppCompatActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     override fun onStart() {
         super.onStart()
+        applyPlaybackPreferences()
         handler.post(tickRunnable)
         if (!isLiveTv) progressTracker?.start()
     }
+    override fun onPause() {
+        if (::player.isInitialized && !isLiveTv) persistWatchProgress()
+        super.onPause()
+    }
+
     override fun onStop() {
         handler.removeCallbacks(tickRunnable)
         handler.removeCallbacks(hideHudRunnable)
