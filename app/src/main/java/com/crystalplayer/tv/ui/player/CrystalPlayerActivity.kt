@@ -4,6 +4,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -100,6 +102,16 @@ class CrystalPlayerActivity : AppCompatActivity() {
         setupPlayer(streamUrl)
         setupHud(intent.getStringExtra(EXTRA_TITLE).orEmpty(), intent.getStringExtra(EXTRA_META_OR_EPG).orEmpty())
         setupDrawers()
+        if (isLiveTv) {
+            val liveItems = parseLiveChannels(intent.getStringExtra(EXTRA_CHANNELS_JSON).orEmpty())
+            if (liveItems.isNotEmpty()) {
+                setChannels(liveItems)
+                val first = liveItems.first()
+                tvTitle.text = first.name
+                tvMetaOrEpg.text = "${first.epgTitle} · ${first.epgRange}"
+                loadCrystalImage(ivArtworkOrChannelLogo, first.logoUrl)
+            }
+        }
         showHud()
     }
 
@@ -345,6 +357,42 @@ class CrystalPlayerActivity : AppCompatActivity() {
         const val EXTRA_CLEAR_LOGO_URL = "extra_clear_logo_url"
         const val EXTRA_ARTWORK_URL = "extra_artwork_url"
         const val EXTRA_RESUME_POSITION_MS = "extra_resume_position_ms"
+        const val EXTRA_CHANNELS_JSON = "extra_channels_json"
+
+        fun serializeLiveChannels(items: List<LiveChannelItem>): String = JSONArray().apply {
+            items.forEach { item ->
+                put(JSONObject().apply {
+                    put("id", item.id)
+                    put("number", item.number)
+                    put("name", item.name)
+                    put("logoUrl", item.logoUrl ?: "")
+                    put("streamUrl", item.streamUrl)
+                    put("epgTitle", item.epgTitle)
+                    put("epgRange", item.epgRange)
+                    put("epgProgress", item.epgProgress)
+                })
+            }
+        }.toString()
+
+        private fun parseLiveChannels(raw: String): List<LiveChannelItem> {
+            if (raw.isBlank()) return emptyList()
+            return runCatching {
+                val array = JSONArray(raw)
+                List(array.length()) { i ->
+                    val obj = array.getJSONObject(i)
+                    LiveChannelItem(
+                        id = obj.optString("id"),
+                        number = obj.optString("number"),
+                        name = obj.optString("name"),
+                        logoUrl = obj.optString("logoUrl").ifBlank { null },
+                        streamUrl = obj.optString("streamUrl"),
+                        epgTitle = obj.optString("epgTitle"),
+                        epgRange = obj.optString("epgRange"),
+                        epgProgress = obj.optInt("epgProgress", 0)
+                    )
+                }
+            }.getOrDefault(emptyList())
+        }
     }
 }
 
