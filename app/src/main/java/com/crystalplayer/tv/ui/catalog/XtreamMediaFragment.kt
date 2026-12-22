@@ -85,7 +85,10 @@ abstract class XtreamMediaFragment : Fragment() {
                     renderCategories()
                     renderRows()
                     if (allItems.isEmpty()) showState("A lista Xtream não contém $screenTitle.")
-                    else stateView?.visibility = View.GONE
+                    else {
+                        stateView?.visibility = View.GONE
+                        rows?.visibility = View.VISIBLE
+                    }
                 }
                 XtreamResult.AuthError -> showState("A autenticação Xtream falhou. Verifica a conta.")
                 is XtreamResult.HttpError -> showState("Erro HTTP ${catalogResult.code}: ${catalogResult.message}")
@@ -161,6 +164,7 @@ abstract class XtreamMediaFragment : Fragment() {
     private fun showState(message: String) {
         stateView?.text = message
         stateView?.visibility = View.VISIBLE
+        rows?.visibility = View.GONE
         rows?.adapter = null
     }
 
