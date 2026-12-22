@@ -13,6 +13,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.media3.ui.PlayerView
+import androidx.appcompat.app.AlertDialog
+import com.bumptech.glide.Glide
+import com.crystalplayer.tv.player.VodPlaybackController
+import com.crystalplayer.tv.player.VodProgressStore
+import com.crystalplayer.tv.xtream.XtreamClient
+import com.crystalplayer.tv.xtream.XtreamCredentialsStore
+import com.crystalplayer.tv.xtream.SeriesSeason
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.epg.ChannelEpgNowNext
 import com.crystalplayer.tv.epg.EpgCacheRepository
@@ -32,6 +39,10 @@ class CrystalShellActivity : AppCompatActivity() {
     private var focusedCardView: View? = null
     private var liveController: LivePlaybackController? = null
     private var liveLayer: FrameLayout? = null
+    private var vodController: VodPlaybackController? = null
+    private var vodLayer: FrameLayout? = null
+    private val xtreamClient by lazy { XtreamClient() }
+    private val credentialsStore by lazy { XtreamCredentialsStore(this) }
     private val epgRepo by lazy { EpgCacheRepository(cacheDir) }
 
     override fun onCreate(state: Bundle?) {
@@ -130,11 +141,115 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private fun onItemPlay(item: MediaCatalogItem) {
-        if (item.kind != MediaKind.LIVE) {
-            Toast.makeText(this, getString(R.string.media_play_not_ready), Toast.LENGTH_SHORT).show()
+        when (item.kind) {
+            MediaKind.LIVE -> openLivePlayer(item)
+            MediaKind.VOD -> openVodPlayer(item)
+            MediaKind.SERIES -> openSeriesEpisodePicker(item)
+        }
+    }
+
+    private fun openVodPlayer(item: MediaCatalogItem, episodeSubtitle: String? = null) {
+        closeLivePlayer()
+        closeVodPlayer()
+        val root = findViewById<FrameLayout>(R.id.shellRoot)
+        val layer = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+            isFocusable = true
+            isFocusableInTouchMode = true
+        }
+        val playerView = PlayerView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+            useController = false
+            keepScreenOn = true
+            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+        }
+        layer.addView(playerView)
+        val overlay = layoutInflater.inflate(R.layout.view_crystal_vod_overlay, layer, false)
+        layer.addView(overlay)
+        root.addView(layer)
+        vodLayer = layer
+        vodController = VodPlaybackController(
+            this, playerView, overlay, VodProgressStore(this)
+        ) {
+            closeVodPlayer()
+            focusedCardView?.requestFocus()
+        }.also { controller -> controller.play(item, episodeSubtitle) }
+        layer.requestFocus()
+    }
+
+    private fun openSeriesEpisodePicker(series: MediaCatalogItem) {
+        val creds = runCatching { credentialsStore.read() }.getOrNull()
+        if (creds == null) {
+            Toast.makeText(this, R.string.xtream_no_credentials, Toast.LENGTH_SHORT).show()
+            focusedCardView?.requestFocus()
             return
         }
-        openLivePlayer(item)
+        Toast.makeText(this, "A carregar temporadas e episódios...", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val info = withContext(Dispatchers.IO) {
+                xtreamClient.fetchSeriesInfo(creds, series.streamId)
+            }
+            if (isFinishing || isDestroyed) return@launch
+            if (info == null || info.seasons.isEmpty()) {
+                Toast.makeText(this@CrystalShellActivity, "Não existem episódios disponíveis.", Toast.LENGTH_LONG).show()
+                focusedCardView?.requestFocus()
+                return@launch
+            }
+            showSeasonPicker(series, info.seasons)
+        }
+    }
+
+    private fun showSeasonPicker(series: MediaCatalogItem, seasons: List<SeriesSeason>) {
+        val labels = seasons.map { "Temporada ${it.season}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(series.title)
+            .setItems(labels) { dialog, which ->
+                dialog.dismiss()
+                showEpisodePicker(series, seasons[which])
+            }
+            .setOnCancelListener { focusedCardView?.requestFocus() }
+            .show()
+    }
+
+    private fun showEpisodePicker(series: MediaCatalogItem, season: SeriesSeason) {
+        val episodes = season.episodes
+        if (episodes.isEmpty()) {
+            focusedCardView?.requestFocus()
+            return
+        }
+        val labels = episodes.map { episode ->
+            "E%02d · %s".format(java.util.Locale.ROOT, episode.episodeNum, episode.title)
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Temporada ${season.season}")
+            .setItems(labels) { dialog, which ->
+                val episode = episodes[which]
+                val creds = runCatching { credentialsStore.read() }.getOrNull() ?: return@setItems
+                val streamUrl = xtreamClient.buildSeriesEpisodeUrl(creds, episode)
+                val item = MediaCatalogItem(
+                    id = "series_${series.streamId}_episode_${episode.id}",
+                    streamId = episode.id,
+                    kind = MediaKind.VOD,
+                    title = series.title,
+                    overview = series.overview,
+                    year = series.year,
+                    genres = series.genres,
+                    backdropLandscapeUrl = series.backdropLandscapeUrl,
+                    posterPortraitUrl = series.posterPortraitUrl,
+                    streamUrl = streamUrl
+                )
+                dialog.dismiss()
+                openVodPlayer(item, "S%02dE%02d · %s".format(java.util.Locale.ROOT, episode.season, episode.episodeNum, episode.title))
+            }
+            .setOnCancelListener { focusedCardView?.requestFocus() }
+            .show()
+    }
+
+    private fun closeVodPlayer() {
+        vodController?.release()
+        vodController = null
+        vodLayer?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        vodLayer = null
     }
 
     private fun openLivePlayer(item: MediaCatalogItem) {
@@ -190,11 +305,19 @@ class CrystalShellActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (liveController?.handleKeyEvent(event) == true) return true
+        if (vodController?.handleKeyEvent(event) == true) return true
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onPause() {
+        vodController?.onPause()
+        super.onPause()
+    }
+
     override fun onStop() {
+        vodController?.onStop()
         closeLivePlayer()
+        closeVodPlayer()
         super.onStop()
     }
 
@@ -206,6 +329,7 @@ class CrystalShellActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         closeLivePlayer()
+        closeVodPlayer()
         if (::heroController.isInitialized) heroController.release()
         BarGlassBlurHelper.clearBlur(findViewById(R.id.ivNavCapsuleBlurBg))
         super.onDestroy()
