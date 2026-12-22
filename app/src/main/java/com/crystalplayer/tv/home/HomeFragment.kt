@@ -15,8 +15,11 @@ import androidx.recyclerview.widget.RecyclerView
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.ui.home.HeroBannerBinder
 import com.crystalplayer.tv.ui.home.HeroBannerItem
+import com.crystalplayer.tv.ui.home.HeroTrailerSource
 import com.crystalplayer.tv.ui.home.SectionsAdapter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 class HomeFragment : Fragment() {
     interface Host {
@@ -31,6 +34,7 @@ class HomeFragment : Fragment() {
     private lateinit var rowsRecycler: RecyclerView
     private var lastFeedSignature: Int? = null
     private var lastCatalogNotice: String? = null
+    private var heroFocusJob: Job? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.fragment_home, container, false)
@@ -46,7 +50,6 @@ class HomeFragment : Fragment() {
             root = view.findViewById(R.id.hero_include),
             onWatch = { selected -> sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem) },
             onDetails = { selected -> sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem) },
-            onTrailerClick = {}
         )
 
         val viewModel = host.provideHomeViewModel()
@@ -86,8 +89,13 @@ class HomeFragment : Fragment() {
                         heroBinder?.bind(heroItems)
                         submitRows(sections, host) { item ->
                             viewModel.onPosterFocused(item)
-                            val index = sourceItems.indexOfFirst { it.id == item.id }
-                            if (index >= 0) heroBinder?.showIndex(index)
+                            heroFocusJob?.cancel()
+                            heroFocusJob = viewLifecycleOwner.lifecycleScope.launch {
+                                delay(300L)
+                                if (!isAdded) return@launch
+                                val index = sourceItems.indexOfFirst { it.id == item.id }
+                                if (index >= 0) heroBinder?.showIndex(index)
+                            }
                         }
                     }
                     state.heroItem?.let { hero ->
@@ -107,7 +115,8 @@ class HomeFragment : Fragment() {
         tmdbRating = item.ratings.takeIf { it.contains("TMDB", true) },
         imdbRating = item.ratings.takeIf { it.contains("IMDb", true) },
         scorePercent = item.ratings.takeIf { it.contains("%") },
-        synopsis = item.synopsis, trailerSource = item.trailerSource
+        synopsis = item.synopsis,
+        trailer = item.trailerSource?.takeIf { it.isNotBlank() }?.let(::HeroTrailerSource)
     )
 
     private fun submitRows(sections: HomeSectionsModel, host: Host, onFocused: (HomePosterItem) -> Unit) {
@@ -126,6 +135,8 @@ class HomeFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        heroFocusJob?.cancel()
+        heroFocusJob = null
         heroBinder?.release()
         heroBinder = null
         heroItems = emptyList()
