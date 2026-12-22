@@ -39,6 +39,10 @@ data class XtreamLiveChannel(
 interface CatalogSource {
     suspend fun getRecentMovies(limit: Int = 30): List<HomePosterItem>
     suspend fun getRecentSeries(limit: Int = 30): List<HomePosterItem>
+    override suspend fun getRecentMoviesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
+        XtreamResult.Success(getRecentMovies(limit))
+    override suspend fun getRecentSeriesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
+        XtreamResult.Success(getRecentSeries(limit))
 }
 
 class XtreamCatalogSource(
