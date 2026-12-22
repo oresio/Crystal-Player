@@ -173,6 +173,11 @@ class ShellSectionAdapter(
         holder.cards.stopScroll()
         holder.cards.clearFocus()
         holder.cards.adapter = null
+        holder.status.setOnKeyListener(null)
+        holder.status.setOnFocusChangeListener(null)
+        holder.status.setOnClickListener(null)
+        holder.status.isFocusable = false
+        holder.status.isClickable = false
         holder.boundAdapter?.let(activeAdapters::remove)
         holder.boundAdapter = null
         super.onViewRecycled(holder)
@@ -206,6 +211,15 @@ class ShellSectionAdapter(
             status.setOnClickListener { onRetry() }
             status.setOnFocusChangeListener { view, focused ->
                 view.alpha = if (focused) 1f else 0.82f
+            }
+            status.setOnKeyListener { _, keyCode, event ->
+                if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val direction = when (keyCode) {
+                    android.view.KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+                    else -> return@setOnKeyListener false
+                }
+                moveVertical(bindingAdapterPosition, direction)
             }
             val adapter = boundAdapter ?: MediaTrayAdapter(
                 onItemFocused,
