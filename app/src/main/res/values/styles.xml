@@ -2,9 +2,26 @@
     <style name="Theme.Leanback" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:colorAccent">#00D4FF</item>
+        <item name="android:windowBackground">@color/crystal_bg_void</item>
+        <item name="android:colorPrimary">@color/crystal_accent</item>
+        <item name="android:colorAccent">@color/crystal_accent</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:navigationBarColor">#060A12</item>
-        <item name="android:statusBarColor">#060A12</item>
+        <item name="android:navigationBarColor">@color/crystal_bg_void</item>
+        <item name="android:statusBarColor">@color/crystal_bg_void</item>
+    </style>
+
+    <style name="Theme.CrystalPlayer.Tv" parent="Theme.Leanback" />
+
+    <style name="Crystal.Card">
+        <item name="android:background">@color/crystal_surface</item>
+        <item name="android:padding">32dp</item>
+    </style>
+
+    <style name="Crystal.Button.Primary">
+        <item name="android:background">@drawable/bg_crystal_button</item>
+        <item name="android:textColor">@color/crystal_bg_void</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:focusable">true</item>
     </style>
 </resources>
