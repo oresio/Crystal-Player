@@ -25,8 +25,11 @@ import com.crystalplayer.tv.home.HomeRowsAdapter
 import com.crystalplayer.tv.home.buildHomeSections
 import com.crystalplayer.tv.ui.home.HeroBannerBinder
 import com.crystalplayer.tv.ui.home.HeroBannerItem
+import com.crystalplayer.tv.ui.home.HeroTrailerSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 abstract class XtreamMediaFragment : Fragment() {
@@ -42,6 +45,7 @@ abstract class XtreamMediaFragment : Fragment() {
     private var host: HomeFragment.Host? = null
     private var heroItems: List<HomePosterItem> = emptyList()
     private var trendingItems: List<HomePosterItem> = emptyList()
+    private var heroFocusJob: Job? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.fragment_catalog_media, container, false)
@@ -58,7 +62,6 @@ abstract class XtreamMediaFragment : Fragment() {
             autoRotate = false,
             onWatch = { selected -> heroItems.firstOrNull { it.id == selected.id }?.let(::openItem) },
             onDetails = { selected -> heroItems.firstOrNull { it.id == selected.id }?.let(::openItem) },
-            onTrailerClick = {}
         )
         loadCatalog()
     }
@@ -154,7 +157,15 @@ abstract class XtreamMediaFragment : Fragment() {
         heroBinder?.bind(banner)
         rows?.adapter = HomeRowsAdapter(rowsData,
             loadImage = { image, url -> host?.loadPosterImage(image, url) },
-            onItemFocused = {},
+            onItemFocused = { focused ->
+                heroFocusJob?.cancel()
+                heroFocusJob = viewLifecycleOwner.lifecycleScope.launch {
+                    delay(300L)
+                    if (!isAdded) return@launch
+                    val index = heroItems.indexOfFirst { it.id == focused.id }
+                    if (index >= 0) heroBinder?.showIndex(index)
+                }
+            },
             onItemClicked = ::openItem
         )
     }
@@ -171,6 +182,8 @@ abstract class XtreamMediaFragment : Fragment() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroyView() {
+        heroFocusJob?.cancel()
+        heroFocusJob = null
         heroBinder?.release()
         heroBinder = null
         rows = null
