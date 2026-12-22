@@ -1,3 +1,1 @@
-<resources>
-    <string name="app_name">Crystal Player</string>
-</resources>
+<resources><string name="app_name">Crystal Player</string><string name="nav_home">Início</string><string name="nav_live_tv">TV</string><string name="nav_movies">Filmes</string><string name="nav_series">Séries</string><string name="nav_search">Pesquisa</string><string name="media_play_not_ready">A reprodução será integrada na etapa Media3.</string></resources>
