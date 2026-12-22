@@ -13,3 +13,20 @@ data class XtreamCredentials(val host:String,val username:String,val password:St
 }
 enum class MediaKind{LIVE,VOD,SERIES}
 data class MediaCatalogItem(val id:String,val streamId:Int,val kind:MediaKind,val title:String,val overview:String?=null,val year:String?=null,val genres:String?=null,val epgChannelId:String?=null,val techBadge:String?=null,val backdropLandscapeUrl:String?=null,val posterPortraitUrl:String?=null,val clearLogoUrl:String?=null,val streamUrl:String)
+data class SeriesEpisode(
+    val id: Int,
+    val season: Int,
+    val episodeNum: Int,
+    val title: String,
+    val containerExtension: String
+)
+
+data class SeriesSeason(
+    val season: Int,
+    val episodes: List<SeriesEpisode>
+)
+
+data class SeriesInfo(
+    val seriesId: Int,
+    val seasons: List<SeriesSeason>
+)
