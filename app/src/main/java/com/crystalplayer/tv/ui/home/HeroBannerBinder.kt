@@ -12,6 +12,11 @@ import android.widget.TextView
 import com.bumptech.glide.Glide
 import com.crystalplayer.tv.R
 
+data class HeroTrailerSource(
+    val streamOrTrailerUrl: String,
+    val label: String = "Trailer"
+)
+
 data class HeroBannerItem(
     val id: String,
     val title: String,
@@ -26,19 +31,20 @@ data class HeroBannerItem(
     val imdbRating: String?,
     val scorePercent: String?,
     val synopsis: String,
-    val trailerSource: String? = null
+    val trailer: HeroTrailerSource? = null
 )
 
 class HeroBannerBinder(
     private val root: View,
     private val onWatch: (HeroBannerItem) -> Unit,
     private val onDetails: (HeroBannerItem) -> Unit,
-    private val onTrailerClick: (HeroBannerItem) -> Unit,
+    private val onTrailerClick: ((HeroBannerItem, HeroTrailerSource) -> Unit)? = null,
     private val onPageSelected: (Int) -> Unit = {},
     private val autoRotate: Boolean = false
 ) {
     private var items: List<HeroBannerItem> = emptyList()
     private var currentIndex = 0
+    private var lastBoundHeroId: String? = null
     private var muted = true
     private val handler = Handler(Looper.getMainLooper())
     private val rotate = object : Runnable {
@@ -68,20 +74,26 @@ class HeroBannerBinder(
         if (items.isEmpty()) return
         currentIndex = ((index % items.size) + items.size) % items.size
         val item = items[currentIndex]
-        load(R.id.ivHeroBackdrop, item.backdropUrl)
-        load(R.id.ivTrailerThumb, item.trailerThumbUrl ?: item.backdropUrl)
-        val logo = root.findViewById<ImageView>(R.id.ivHeroClearLogo)
-        val fallback = root.findViewById<TextView>(R.id.tvHeroTitleFallback)
-        if (!item.clearLogoUrl.isNullOrBlank()) {
-            logo.visibility = View.VISIBLE
-            fallback.visibility = View.GONE
-            Glide.with(root).load(item.clearLogoUrl).into(logo)
-        } else {
-            Glide.with(root).clear(logo)
-            logo.visibility = View.GONE
-            fallback.visibility = View.VISIBLE
-            fallback.text = item.title
+        val sameItem = lastBoundHeroId == item.id
+        lastBoundHeroId = item.id
+
+        if (!sameItem) {
+            load(R.id.ivHeroBackdrop, item.backdropUrl)
+            val logo = root.findViewById<ImageView>(R.id.ivHeroClearLogo)
+            val fallback = root.findViewById<TextView>(R.id.tvHeroTitleFallback)
+            if (!item.clearLogoUrl.isNullOrBlank()) {
+                logo.visibility = View.VISIBLE
+                fallback.visibility = View.GONE
+                Glide.with(root).load(item.clearLogoUrl).into(logo)
+            } else {
+                Glide.with(root).clear(logo)
+                logo.visibility = View.GONE
+                fallback.visibility = View.VISIBLE
+                fallback.text = item.title
+            }
         }
+
+        load(R.id.ivTrailerThumb, item.trailer?.streamOrTrailerUrl?.takeIf { it.isNotBlank() } ?: item.backdropUrl)
         text(R.id.tvChipYear, item.year)
         text(R.id.tvChipGenres, item.genres)
         text(R.id.tvChipQuality, item.quality)
@@ -90,19 +102,31 @@ class HeroBannerBinder(
         text(R.id.tvRatingImdb, item.imdbRating?.let { "IMDb $it" }.orEmpty())
         text(R.id.tvRatingScore, item.scorePercent.orEmpty())
         text(R.id.tvHeroSynopsis, item.synopsis)
-        root.findViewById<Button>(R.id.btnHeroWatch).setOnClickListener { onWatch(item) }
-        root.findViewById<Button>(R.id.btnHeroDetails).setOnClickListener { onDetails(item) }
-        root.findViewById<View>(R.id.trailerCard).apply {
-            val available = !item.trailerSource.isNullOrBlank()
-            visibility = if (available) View.VISIBLE else View.GONE
-            isEnabled = available
-            setOnClickListener(if (available) View.OnClickListener { onTrailerClick(item) } else null)
+        val play = root.findViewById<Button>(R.id.btnHeroWatch)
+        val details = root.findViewById<Button>(R.id.btnHeroDetails)
+        play.setOnClickListener { onWatch(item) }
+        details.setOnClickListener { onDetails(item) }
+
+        val trailerCard = root.findViewById<View>(R.id.trailerCard)
+        val trailerMute = root.findViewById<ImageButton>(R.id.btnTrailerMute)
+        val trailer = item.trailer?.takeIf { it.streamOrTrailerUrl.isNotBlank() }
+        val trailerAction = onTrailerClick
+        val available = trailer != null && trailerAction != null
+        if (!available && (trailerCard.hasFocus() || trailerMute.hasFocus())) {
+            play.requestFocus()
         }
-        root.findViewById<ImageButton>(R.id.btnTrailerMute).apply {
-            setImageResource(if (muted) android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off)
-            setOnClickListener {
+        trailerCard.setOnClickListener(null)
+        trailerMute.setOnClickListener(null)
+        trailerCard.isFocusable = available
+        trailerMute.isFocusable = available
+        trailerCard.isEnabled = available
+        trailerCard.visibility = if (available) View.VISIBLE else View.GONE
+        if (available && trailer != null && trailerAction != null) {
+            trailerCard.setOnClickListener { trailerAction(item, trailer) }
+            trailerMute.setImageResource(if (muted) android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off)
+            trailerMute.setOnClickListener {
                 muted = !muted
-                setImageResource(if (muted) android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off)
+                trailerMute.setImageResource(if (muted) android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off)
             }
         }
         renderDots()
@@ -127,6 +151,6 @@ class HeroBannerBinder(
             container.addView(dot)
         }
     }
-    fun release() { handler.removeCallbacks(rotate); Glide.with(root).clear(root.findViewById<ImageView>(R.id.ivHeroBackdrop)); Glide.with(root).clear(root.findViewById<ImageView>(R.id.ivTrailerThumb)); Glide.with(root).clear(root.findViewById<ImageView>(R.id.ivHeroClearLogo)) }
+    fun release() { handler.removeCallbacks(rotate); lastBoundHeroId = null; Glide.with(root).clear(root.findViewById<ImageView>(R.id.ivHeroBackdrop)); Glide.with(root).clear(root.findViewById<ImageView>(R.id.ivTrailerThumb)); Glide.with(root).clear(root.findViewById<ImageView>(R.id.ivHeroClearLogo)) }
     companion object { private const val ROTATION_MS = 8_000L }
 }
