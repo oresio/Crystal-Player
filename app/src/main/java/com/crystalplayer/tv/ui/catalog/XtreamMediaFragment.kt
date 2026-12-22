@@ -25,7 +25,6 @@ import com.crystalplayer.tv.home.HomeRowsAdapter
 import com.crystalplayer.tv.home.buildHomeSections
 import com.crystalplayer.tv.ui.home.HeroBannerBinder
 import com.crystalplayer.tv.ui.home.HeroBannerItem
-import com.crystalplayer.tv.ui.home.HeroTrailerSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -146,12 +145,11 @@ abstract class XtreamMediaFragment : Fragment() {
         heroItems = (ranked + latest).distinctBy { it.id }.take(5)
         val banner = heroItems.map { item ->
             HeroBannerItem(
-                id = item.id, title = item.title, backdropUrl = item.backdropUrl ?: item.posterUrl,
-                clearLogoUrl = null, trailerThumbUrl = null, year = item.year.orEmpty(), genres = "",
+                id = item.id, title = item.title, backdropUrl = item.backdropUrl,
+                clearLogoUrl = null, posterUrl = item.posterUrl, year = item.year.orEmpty(), genres = "",
                 tmdbRating = item.ratings.takeIf { it.contains("TMDB", true) },
                 imdbRating = item.ratings.takeIf { it.contains("IMDb", true) },
-                scorePercent = item.ratings.takeIf { it.contains("%") }, synopsis = item.synopsis,
-                trailer = item.trailerSource?.takeIf { it.isNotBlank() }?.let(::HeroTrailerSource)
+                scorePercent = item.ratings.takeIf { it.contains("%") }, synopsis = item.synopsis
             )
         }
         heroBinder?.bind(banner)
