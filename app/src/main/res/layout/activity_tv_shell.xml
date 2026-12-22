@@ -11,6 +11,14 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <include
+        android:id="@+id/series_hero_host"
+        layout="@layout/view_crystal_hero_banner"
+        android:layout_width="match_parent"
+        android:layout_height="336dp"
+        android:layout_gravity="top"
+        android:visibility="gone" />
+
     <com.crystalplayer.tv.ui.CrystalTopBarView
         android:id="@+id/crystal_top_bar"
         android:layout_width="match_parent"
