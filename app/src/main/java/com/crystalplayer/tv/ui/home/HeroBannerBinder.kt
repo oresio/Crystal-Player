@@ -23,27 +23,24 @@ data class HeroBannerItem(
 )
 
 class HeroBannerBinder(private val root: View) {
+    private var boundItems: List<HeroBannerItem> = emptyList()
     private var lastBoundHeroId: String? = null
 
     fun bind(items: List<HeroBannerItem>, startIndex: Int = 0) {
+        boundItems = items
         if (items.isEmpty()) return
-        showItem(items[startIndex.coerceIn(0, items.lastIndex)])
+        showIndex(startIndex)
     }
 
     fun showIndex(index: Int) {
-        // The binder is intentionally driven by the current list supplied through bind.
         if (boundItems.isEmpty()) return
-        showItem(boundItems[((index % boundItems.size) + boundItems.size) % boundItems.size])
+        val safeIndex = ((index % boundItems.size) + boundItems.size) % boundItems.size
+        showItem(boundItems[safeIndex])
     }
-
-    private var boundItems: List<HeroBannerItem> = emptyList()
 
     private fun showItem(item: HeroBannerItem) {
         val sameItem = lastBoundHeroId == item.id
         lastBoundHeroId = item.id
-        boundItems = boundItems.let { current ->
-            if (current.none { it.id == item.id }) current + item else current.map { if (it.id == item.id) item else it }
-        }
 
         if (!sameItem) {
             val backdrop = item.backdropUrl?.takeIf { it.isNotBlank() }
@@ -54,8 +51,8 @@ class HeroBannerBinder(private val root: View) {
             val logo = root.findViewById<ImageView>(R.id.ivHeroClearLogo)
             val title = root.findViewById<TextView>(R.id.tvHeroTitle)
             if (!item.clearLogoUrl.isNullOrBlank()) {
-                logo.visibility = View.VISIBLE
                 title.visibility = View.GONE
+                logo.visibility = View.VISIBLE
                 Glide.with(root).load(item.clearLogoUrl).into(logo)
             } else {
                 Glide.with(root).clear(logo)
