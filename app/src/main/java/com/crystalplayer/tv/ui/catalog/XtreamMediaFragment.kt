@@ -151,7 +151,7 @@ abstract class XtreamMediaFragment : Fragment() {
                 tmdbRating = item.ratings.takeIf { it.contains("TMDB", true) },
                 imdbRating = item.ratings.takeIf { it.contains("IMDb", true) },
                 scorePercent = item.ratings.takeIf { it.contains("%") }, synopsis = item.synopsis,
-                trailerSource = item.trailerSource
+                trailer = item.trailerSource?.takeIf { it.isNotBlank() }?.let(::HeroTrailerSource)
             )
         }
         heroBinder?.bind(banner)
