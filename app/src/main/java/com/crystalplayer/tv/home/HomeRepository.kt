@@ -37,18 +37,18 @@ class HomeRepository(
     ): CatalogLoadState<HomeFeedData> = withContext(Dispatchers.IO) {
         supervisorScope {
             val continueJob = async { runCatching { watchProgressStore.getContinueWatching(limitPerRow) } }
-            val tmdbMoviesJob = async { runCatching { tmdbClient.getTrendingMovies(limitPerRow) } }
-            val tmdbSeriesJob = async { runCatching { tmdbClient.getTrendingSeries(limitPerRow) } }
+            val tmdbMoviesJob = async { runCatching { tmdbClient.getTrendingMovies(100) } }
+            val tmdbSeriesJob = async { runCatching { tmdbClient.getTrendingSeries(100) } }
 
             val moviesJob = async {
                 catalogSource?.let { source ->
-                    runCatching { source.getRecentMoviesResult(limitPerRow) }
+                    runCatching { source.getRecentMoviesResult(1000) }
                         .getOrElse { XtreamResult.NetworkError(it.message ?: "Falha ao carregar filmes Xtream") }
                 } ?: XtreamResult.NetworkError("Não existem credenciais Xtream configuradas.")
             }
             val seriesJob = async {
                 catalogSource?.let { source ->
-                    runCatching { source.getRecentSeriesResult(limitPerRow) }
+                    runCatching { source.getRecentSeriesResult(1000) }
                         .getOrElse { XtreamResult.NetworkError(it.message ?: "Falha ao carregar séries Xtream") }
                 } ?: XtreamResult.NetworkError("Não existem credenciais Xtream configuradas.")
             }
@@ -59,8 +59,8 @@ class HomeRepository(
             val movieResult = moviesJob.await()
             val seriesResult = seriesJob.await()
 
-            val movies = (movieResult as? XtreamResult.Success)?.data.orEmpty().take(limitPerRow)
-            val series = (seriesResult as? XtreamResult.Success)?.data.orEmpty().take(limitPerRow)
+            val movies = (movieResult as? XtreamResult.Success)?.data.orEmpty()
+            val series = (seriesResult as? XtreamResult.Success)?.data.orEmpty()
             val feed = HomeFeedData(
                 continueWatching = continueItems,
                 tmdbTopMovies = tmdbMovies,
