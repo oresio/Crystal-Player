@@ -33,6 +33,11 @@ data class XtreamEpgSummary(
     val title: String,
     val range: String,
     val progress: Int,
+    val synopsis: String = "",
+    val nextTitle: String = "Sem dados",
+    val nextRange: String = "",
+    val laterTitle: String = "Sem dados",
+    val laterRange: String = "",
     val fetchedAtMs: Long = System.currentTimeMillis()
 )
 
@@ -137,32 +142,42 @@ class XtreamLiveEpgSource {
         if (listings == null || listings.length() == 0) {
             return XtreamEpgSummary("Sem programação EPG", "--:-- - --:--", 0)
         }
-
         val nowSec = nowMs / 1000L
-        var chosen: JSONObject? = listings.optJSONObject(0)
-        for (i in 0 until listings.length()) {
-            val item = listings.optJSONObject(i) ?: continue
+        val entries = (0 until listings.length()).mapNotNull { listings.optJSONObject(it) }
+            .sortedBy { it.optLong("start_timestamp", 0L) }
+        val currentIndex = entries.indexOfFirst { item ->
             val start = item.optLong("start_timestamp", 0L)
             val stop = item.optLong("stop_timestamp", 0L)
-            if (start > 0L && stop > start && nowSec in start..stop) {
-                chosen = item
-                break
-            }
+            start > 0L && stop > start && nowSec in start..stop
         }
-
-        val rawTitle = chosen?.optString("title").orEmpty()
-        val title = decodeBase64IfNeeded(rawTitle).ifBlank { "Emissão em direto" }
-        val startSec = chosen?.optLong("start_timestamp", 0L) ?: 0L
-        val stopSec = chosen?.optLong("stop_timestamp", 0L) ?: 0L
-        val range = if (startSec > 0L && stopSec > startSec) {
+        val current = if (currentIndex >= 0) entries[currentIndex] else entries.firstOrNull()
+        val next = if (currentIndex >= 0) entries.getOrNull(currentIndex + 1) else entries.firstOrNull { it.optLong("start_timestamp", 0L) > nowSec }
+        val later = if (currentIndex >= 0) entries.getOrNull(currentIndex + 2) else null
+        fun timeRange(item: JSONObject?): String {
+            if (item == null) return ""
+            val start = item.optLong("start_timestamp", 0L)
+            val stop = item.optLong("stop_timestamp", 0L)
+            if (start <= 0L || stop <= start) return ""
             val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-            "${fmt.format(Date(startSec * 1000L))} - ${fmt.format(Date(stopSec * 1000L))}"
-        } else "--:-- - --:--"
+            return "${fmt.format(Date(start * 1000L))} - ${fmt.format(Date(stop * 1000L))}"
+        }
+        fun decoded(item: JSONObject?, key: String): String =
+            decodeBase64IfNeeded(item?.optString(key).orEmpty()).ifBlank { "Sem dados" }
+        val startSec = current?.optLong("start_timestamp", 0L) ?: 0L
+        val stopSec = current?.optLong("stop_timestamp", 0L) ?: 0L
         val progress = if (startSec > 0L && stopSec > startSec) {
-            (((nowSec - startSec).toDouble() / (stopSec - startSec).toDouble()) * 100.0)
-                .toInt().coerceIn(0, 100)
+            (((nowSec - startSec).toDouble() / (stopSec - startSec).toDouble()) * 100.0).toInt().coerceIn(0, 100)
         } else 0
-        return XtreamEpgSummary(title, range, progress)
+        return XtreamEpgSummary(
+            title = decoded(current, "title").takeIf { it != "Sem dados" } ?: "Emissão em direto",
+            range = timeRange(current).ifBlank { "--:-- - --:--" },
+            progress = progress,
+            synopsis = decoded(current, "description").takeIf { it != "Sem dados" }.orEmpty(),
+            nextTitle = decoded(next, "title"),
+            nextRange = timeRange(next),
+            laterTitle = decoded(later, "title"),
+            laterRange = timeRange(later)
+        )
     }
 
     private fun decodeBase64IfNeeded(value: String): String {
