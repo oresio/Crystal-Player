@@ -39,9 +39,9 @@ data class XtreamLiveChannel(
 interface CatalogSource {
     suspend fun getRecentMovies(limit: Int = 30): List<HomePosterItem>
     suspend fun getRecentSeries(limit: Int = 30): List<HomePosterItem>
-    suspend fun getRecentMoviesResult(limit: Int = 30): XtreamResult<List<HomePosterItem>> =
+    override suspend fun getRecentMoviesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
         XtreamResult.Success(getRecentMovies(limit))
-    suspend fun getRecentSeriesResult(limit: Int = 30): XtreamResult<List<HomePosterItem>> =
+    override suspend fun getRecentSeriesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
         XtreamResult.Success(getRecentSeries(limit))
 }
 
@@ -109,18 +109,18 @@ class XtreamCatalogSource(
             when (val response = fetchArray("get_series")) {
                 is XtreamResult.Success -> {
                     val rawItems = response.data.toJsonObjects()
-                    val hasAddedTimestamps = rawItems.any { (it.optString("last_modified").toLongOrNull() ?: 0L) > 0L }
+                    val hasAddedTimestamps = rawItems.any { (it.optString("added").toLongOrNull() ?: it.optString("last_modified").toLongOrNull() ?: 0L) > 0L }
                     val items = rawItems
                         .mapIndexed { idx, obj -> idx to obj }
                         .let { indexed ->
-                            if (hasAddedTimestamps) indexed.sortedByDescending { it.second.optString("last_modified").toLongOrNull() ?: 0L }
+                            if (hasAddedTimestamps) indexed.sortedByDescending { it.second.optString("added").toLongOrNull() ?: it.second.optString("last_modified").toLongOrNull() ?: 0L }
                             else indexed.reversed()
                         }
                         .take(limit.coerceAtLeast(0))
                         .mapIndexed { idx, pair ->
                             val obj = pair.second
                             val seriesId = obj.optString("series_id").ifBlank { idx.toString() }
-                            val addedTimestamp = obj.optString("last_modified").toLongOrNull() ?: 0L
+                            val addedTimestamp = obj.optString("added").toLongOrNull() ?: obj.optString("last_modified").toLongOrNull() ?: 0L
                             HomePosterItem(
                                 id = "xtream_series_$seriesId",
                                 title = obj.optString("name").trim(),
