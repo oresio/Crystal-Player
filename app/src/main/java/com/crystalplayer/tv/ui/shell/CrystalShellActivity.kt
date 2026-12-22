@@ -28,6 +28,7 @@ import com.crystalplayer.tv.player.LivePlaybackController
 import com.crystalplayer.tv.ui.catalog.MediaTrayAdapter
 import com.crystalplayer.tv.xtream.MediaCatalogItem
 import com.crystalplayer.tv.xtream.MediaKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
@@ -150,7 +151,12 @@ class CrystalShellActivity : AppCompatActivity() {
             textSize = 13f
             setPadding(4.dp(), 2.dp(), 4.dp(), 8.dp())
             visibility = View.GONE
-            isFocusable = false
+            isFocusable = true
+            isClickable = true
+            setOnClickListener { loadXtreamCatalog() }
+            setOnFocusChangeListener { view, focused ->
+                view.alpha = if (focused) 1f else 0.82f
+            }
         }
         val recycler = RecyclerView(this).apply {
             id = View.generateViewId()
@@ -177,7 +183,13 @@ class CrystalShellActivity : AppCompatActivity() {
 
     private fun loadXtreamCatalog() {
         lifecycleScope.launch {
-            val creds = runCatching { withContext(Dispatchers.IO) { credentialsStore.read() } }.getOrNull()
+            val creds = try {
+                withContext(Dispatchers.IO) { credentialsStore.read() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             if (creds == null) {
                 catalogStatus.text = "Adiciona as credenciais Xtream para carregar os canais e conteúdos."
                 catalogStatus.visibility = View.VISIBLE
@@ -185,17 +197,25 @@ class CrystalShellActivity : AppCompatActivity() {
             }
             catalogStatus.text = "A carregar LIVE, Filmes e Séries..."
             catalogStatus.visibility = View.VISIBLE
-            val authResult = runCatching { xtreamClient.authenticate(creds) }
-            if (authResult.isFailure) {
-                val error = authResult.exceptionOrNull()
-                catalogStatus.text = error?.message?.takeIf { it.isNotBlank() }
-                    ?: "Não foi possível contactar o servidor Xtream."
+            val authenticated = try {
+                xtreamClient.authenticate(creds)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                catalogStatus.text = if (error is XtreamHttpException && error.statusCode in 401..403) {
+                    "Autenticação recusada pelo servidor. Confirma servidor, utilizador e palavra-passe."
+                } else {
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "Não foi possível contactar o servidor Xtream."
+                }
                 catalogStatus.visibility = View.VISIBLE
+                updateTrayFocusTargets()
                 return@launch
             }
-            if (authResult.getOrDefault(false).not()) {
+            if (!authenticated) {
                 catalogStatus.text = "Autenticação recusada pelo servidor. Confirma servidor, utilizador e palavra-passe."
                 catalogStatus.visibility = View.VISIBLE
+                updateTrayFocusTargets()
                 return@launch
             }
 
@@ -234,6 +254,7 @@ class CrystalShellActivity : AppCompatActivity() {
             } else {
                 catalogStatus.visibility = View.GONE
             }
+            updateTrayFocusTargets()
         }
     }
 
@@ -243,12 +264,17 @@ class CrystalShellActivity : AppCompatActivity() {
         val items = fetch()
         if (items.isEmpty()) CatalogLoadState.Empty()
         else CatalogLoadState.Success(items)
-    } catch (error: Throwable) {
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
         val kind = when (error) {
-            is XtreamHttpException -> CatalogLoadState.FailureKind.HTTP
+            is XtreamHttpException -> if (error.statusCode in 401..403) {
+                CatalogLoadState.FailureKind.AUTH
+            } else {
+                CatalogLoadState.FailureKind.HTTP
+            }
             is SocketTimeoutException -> CatalogLoadState.FailureKind.TIMEOUT
             is XtreamParseException, is org.json.JSONException -> CatalogLoadState.FailureKind.PARSE
-            is SecurityException -> CatalogLoadState.FailureKind.AUTH
             is IOException -> CatalogLoadState.FailureKind.NETWORK
             else -> CatalogLoadState.FailureKind.NETWORK
         }
@@ -285,10 +311,25 @@ class CrystalShellActivity : AppCompatActivity() {
         heroDetails.nextFocusDownId = trayRecycler.id
         trayRecycler.setOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) {
-                view.nextFocusUpId = heroWatch.id
+                view.nextFocusUpId = trayUpTargetId()
             }
             override fun onChildViewDetachedFromWindow(view: View) = Unit
         })
+        updateTrayFocusTargets()
+    }
+
+    private fun trayUpTargetId(): Int =
+        if (catalogStatus.visibility == View.VISIBLE && catalogStatus.isFocusable) {
+            catalogStatus.id
+        } else {
+            (activeNavView ?: findViewById<View>(R.id.navHome)).id
+        }
+
+    private fun updateTrayFocusTargets() {
+        val targetId = trayUpTargetId()
+        for (index in 0 until trayRecycler.childCount) {
+            trayRecycler.getChildAt(index).nextFocusUpId = targetId
+        }
     }
 
     private fun renderCatalogSection() {
@@ -301,9 +342,10 @@ class CrystalShellActivity : AppCompatActivity() {
         catalogItems = filtered
         trayAdapter.submitList(filtered)
         if (filtered.isEmpty() && allCatalogItems.isNotEmpty()) {
-            catalogStatus.text = "Não existem itens nesta secção."
+            catalogStatus.text = "Não existem itens nesta secção. Seleciona para atualizar."
             catalogStatus.visibility = View.VISIBLE
         }
+        updateTrayFocusTargets()
     }
 
     private fun loadCachedEpg() {
