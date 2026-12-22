@@ -25,7 +25,6 @@ import com.crystalplayer.tv.R
 import com.crystalplayer.tv.epg.ChannelEpgNowNext
 import com.crystalplayer.tv.epg.EpgCacheRepository
 import com.crystalplayer.tv.player.LivePlaybackController
-import com.crystalplayer.tv.ui.catalog.MediaTrayAdapter
 import com.crystalplayer.tv.xtream.MediaCatalogItem
 import com.crystalplayer.tv.xtream.MediaKind
 import kotlinx.coroutines.CancellationException
@@ -43,12 +42,13 @@ import kotlinx.coroutines.withContext
 
 class CrystalShellActivity : AppCompatActivity() {
     private lateinit var heroController: HeroBannerController
-    private lateinit var trayAdapter: MediaTrayAdapter
+    private lateinit var sectionsAdapter: ShellSectionAdapter
     private var focusedItem: MediaCatalogItem? = null
-    private var catalogItems: List<MediaCatalogItem> = emptyList()
-    private var allCatalogItems: List<MediaCatalogItem> = emptyList()
-    private var selectedSection: Int = 0
-    private lateinit var catalogStatus: TextView
+    private var liveBucket = CategoryBucket()
+    private var vodBucket = CategoryBucket()
+    private var seriesBucket = CategoryBucket()
+    private var activeTab: ShellTab = ShellTab.HOME
+    private var lastFocusedTab: ShellTab = ShellTab.HOME
     private lateinit var trayRecycler: RecyclerView
     private lateinit var heroWatch: TextView
     private lateinit var heroDetails: TextView
@@ -92,6 +92,7 @@ class CrystalShellActivity : AppCompatActivity() {
                     .translationZ(if (focused) 10f else 0f).setDuration(120L).start()
                 if (focused) {
                     activeNavView = target
+                    lastFocusedTab = tabForView(target.id)
                     if (::heroWatch.isInitialized && ::heroDetails.isInitialized) {
                         heroWatch.nextFocusUpId = target.id
                         heroDetails.nextFocusUpId = target.id
@@ -137,59 +138,47 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private fun setupTray() {
-        val container = findViewById<FrameLayout>(R.id.shellTrayContainer)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            clipChildren = false
-            clipToPadding = false
-        }
-        val heading = TextView(this).apply {
-            text = "Mais Vistos"
-            setTextColor(getColor(R.color.crystal_text_primary))
-            textSize = 19f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(4.dp(), 0, 0, 6.dp())
-            isFocusable = false
-        }
-        catalogStatus = TextView(this).apply {
-            id = View.generateViewId()
-            setTextColor(getColor(R.color.crystal_text_secondary))
-            textSize = 13f
-            setPadding(4.dp(), 2.dp(), 4.dp(), 8.dp())
-            visibility = View.GONE
-            isFocusable = true
-            isClickable = true
-            setOnClickListener { loadXtreamCatalog() }
-            setOnFocusChangeListener { view, focused ->
-                view.alpha = if (focused) 1f else 0.82f
-            }
-        }
-        val recycler = RecyclerView(this).apply {
-            id = View.generateViewId()
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp())
-            layoutManager = LinearLayoutManager(this@CrystalShellActivity, RecyclerView.HORIZONTAL, false)
-            clipChildren = false
-            clipToPadding = false
-            itemAnimator = null
-            setPadding(4.dp(), 4.dp(), 4.dp(), 10.dp())
-            isFocusable = false
-        }
-        trayRecycler = recycler
-        trayAdapter = MediaTrayAdapter({ item -> focusedCardView = recycler.findFocus() ?: focusedCardView; bindHeroFromItem(item) }, ::onItemPlay, ::epgForItem)
-        recycler.adapter = trayAdapter
-        content.addView(heading)
-        content.addView(catalogStatus)
-        content.addView(recycler)
-        container.addView(content)
+        trayRecycler = findViewById(R.id.shellTrayContainer)
+        trayRecycler.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
+        trayRecycler.itemAnimator = null
+        trayRecycler.clipChildren = false
+        trayRecycler.clipToPadding = false
+        trayRecycler.isFocusable = false
+        trayRecycler.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+
+        val sharedPool = RecyclerView.RecycledViewPool()
+        sectionsAdapter = ShellSectionAdapter(
+            sharedPool,
+            onItemFocused = { item ->
+                focusedCardView = trayRecycler.findFocus() ?: focusedCardView
+                bindHeroFromItem(item)
+            },
+            onItemPlay = ::onItemPlay,
+            epgLookup = ::epgForItem,
+            onRetry = ::loadXtreamCatalog
+        )
+        trayRecycler.setRecycledViewPool(sharedPool)
+        trayRecycler.adapter = sectionsAdapter
     }
 
     fun submitCatalogItems(items: List<MediaCatalogItem>) {
-        allCatalogItems = items.distinctBy { it.id }
-        renderCatalogSection()
+        liveBucket = bucketFromItems(items.filter { it.kind == MediaKind.LIVE })
+        vodBucket = bucketFromItems(items.filter { it.kind == MediaKind.VOD })
+        seriesBucket = bucketFromItems(items.filter { it.kind == MediaKind.SERIES })
+        renderShellState()
     }
 
+    private fun bucketFromItems(items: List<MediaCatalogItem>) = CategoryBucket(
+        items = items.distinctBy { it.id },
+        status = if (items.isEmpty()) CategoryStatus.EMPTY else CategoryStatus.LOADED
+    )
+
     private fun loadXtreamCatalog() {
+        liveBucket = liveBucket.copy(status = CategoryStatus.LOADING, lastError = null, isStale = liveBucket.items.isNotEmpty())
+        vodBucket = vodBucket.copy(status = CategoryStatus.LOADING, lastError = null, isStale = vodBucket.items.isNotEmpty())
+        seriesBucket = seriesBucket.copy(status = CategoryStatus.LOADING, lastError = null, isStale = seriesBucket.items.isNotEmpty())
+        renderShellState()
+
         lifecycleScope.launch {
             val creds = try {
                 withContext(Dispatchers.IO) { credentialsStore.read() }
@@ -199,33 +188,28 @@ class CrystalShellActivity : AppCompatActivity() {
                 null
             }
             if (creds == null) {
-                catalogStatus.text = "Adiciona as credenciais Xtream para carregar os canais e conteúdos."
-                catalogStatus.visibility = View.VISIBLE
-                updateTrayFocusTargets()
+                setAllCategoryErrors("Adiciona as credenciais Xtream para carregar esta categoria.")
+                renderShellState()
                 return@launch
             }
-            catalogStatus.text = "A carregar LIVE, Filmes e Séries..."
-            catalogStatus.visibility = View.VISIBLE
-            updateTrayFocusTargets()
+
             val authenticated = try {
                 xtreamClient.authenticate(creds)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                catalogStatus.text = if (error is XtreamHttpException && error.statusCode in setOf(401, 403)) {
+                val message = if (error is XtreamHttpException && error.statusCode in setOf(401, 403)) {
                     "Autenticação recusada pelo servidor. Confirma servidor, utilizador e palavra-passe."
                 } else {
-                    error.message?.takeIf { it.isNotBlank() }
-                        ?: "Não foi possível contactar o servidor Xtream."
+                    error.message?.takeIf { it.isNotBlank() } ?: "Não foi possível contactar o servidor Xtream."
                 }
-                catalogStatus.visibility = View.VISIBLE
-                updateTrayFocusTargets()
+                setAllCategoryErrors(message)
+                renderShellState()
                 return@launch
             }
             if (!authenticated) {
-                catalogStatus.text = "Autenticação recusada pelo servidor. Confirma servidor, utilizador e palavra-passe."
-                catalogStatus.visibility = View.VISIBLE
-                updateTrayFocusTargets()
+                setAllCategoryErrors("Autenticação recusada pelo servidor. Confirma servidor, utilizador e palavra-passe.")
+                renderShellState()
                 return@launch
             }
 
@@ -236,39 +220,20 @@ class CrystalShellActivity : AppCompatActivity() {
                 XtreamCatalogBundle(live.await(), vod.await(), series.await())
             }
 
-            val previous = allCatalogItems
-            val updated = mutableListOf<MediaCatalogItem>()
-            appendCatalogState(updated, bundle.live, MediaKind.LIVE, previous)
-            appendCatalogState(updated, bundle.vod, MediaKind.VOD, previous)
-            appendCatalogState(updated, bundle.series, MediaKind.SERIES, previous)
-            allCatalogItems = updated.distinctBy { it.id }
-            renderCatalogSection()
-            if (focusedItem == null) allCatalogItems.firstOrNull()?.let(::bindHeroFromItem)
-
-            val categoryStates = listOf(
-                "LIVE" to bundle.live,
-                "Filmes" to bundle.vod,
-                "Séries" to bundle.series
-            )
-            val errors = categoryStates.mapNotNull { (label, state) ->
-                (state as? CatalogLoadState.Error)?.let { "$label: ${it.message}" }
+            liveBucket = reduceBucket(liveBucket, bundle.live)
+            vodBucket = reduceBucket(vodBucket, bundle.vod)
+            seriesBucket = reduceBucket(seriesBucket, bundle.series)
+            renderShellState()
+            if (focusedItem == null) {
+                (liveBucket.items + vodBucket.items + seriesBucket.items).firstOrNull()?.let(::bindHeroFromItem)
             }
-            val emptyCategories = categoryStates
-                .filter { (_, state) -> state is CatalogLoadState.Empty }
-                .map { (label, _) -> label }
-            val statusMessages = errors.toMutableList()
-            if (emptyCategories.isNotEmpty()) {
-                statusMessages += "Sem resultados Xtream em: ${emptyCategories.joinToString(", ")}."
-            }
-            if (statusMessages.isNotEmpty()) {
-                catalogStatus.text = statusMessages.joinToString("  •  ") +
-                    if (allCatalogItems.isNotEmpty()) "  ·  Os conteúdos anteriormente carregados foram mantidos." else ""
-                catalogStatus.visibility = View.VISIBLE
-            } else {
-                catalogStatus.visibility = View.GONE
-            }
-            updateTrayFocusTargets()
         }
+    }
+
+    private fun setAllCategoryErrors(message: String) {
+        liveBucket = liveBucket.copy(status = CategoryStatus.ERROR, lastError = message, isStale = liveBucket.items.isNotEmpty())
+        vodBucket = vodBucket.copy(status = CategoryStatus.ERROR, lastError = message, isStale = vodBucket.items.isNotEmpty())
+        seriesBucket = seriesBucket.copy(status = CategoryStatus.ERROR, lastError = message, isStale = seriesBucket.items.isNotEmpty())
     }
 
     private suspend fun loadCatalogState(
@@ -298,18 +263,30 @@ class CrystalShellActivity : AppCompatActivity() {
         )
     }
 
-    private fun appendCatalogState(
-        target: MutableList<MediaCatalogItem>,
-        state: CatalogLoadState<MediaCatalogItem>,
-        kind: MediaKind,
-        previous: List<MediaCatalogItem>
-    ) {
-        when (state) {
-            is CatalogLoadState.Success -> target += state.items
-            is CatalogLoadState.Error,
-            is CatalogLoadState.Empty,
-            CatalogLoadState.Loading -> target += previous.filter { it.kind == kind }
+    private fun reduceBucket(
+        previous: CategoryBucket,
+        state: CatalogLoadState<MediaCatalogItem>
+    ): CategoryBucket = when (state) {
+        is CatalogLoadState.Success -> if (state.items.isNotEmpty()) {
+            CategoryBucket(state.items.distinctBy { it.id }, CategoryStatus.LOADED)
+        } else {
+            previous.copy(status = CategoryStatus.EMPTY, lastError = null, isStale = previous.items.isNotEmpty())
         }
+        is CatalogLoadState.Empty -> previous.copy(
+            status = CategoryStatus.EMPTY,
+            lastError = state.message,
+            isStale = previous.items.isNotEmpty()
+        )
+        is CatalogLoadState.Error -> previous.copy(
+            status = CategoryStatus.ERROR,
+            lastError = state.message,
+            isStale = previous.items.isNotEmpty()
+        )
+        CatalogLoadState.Loading -> previous.copy(
+            status = CategoryStatus.LOADING,
+            lastError = null,
+            isStale = previous.items.isNotEmpty()
+        )
     }
 
     private fun bindExplicitDpadNavigation() {
@@ -323,56 +300,59 @@ class CrystalShellActivity : AppCompatActivity() {
         heroDetails.nextFocusLeftId = heroWatch.id
         heroWatch.nextFocusDownId = trayRecycler.id
         heroDetails.nextFocusDownId = trayRecycler.id
-        trayRecycler.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
-            override fun onChildViewAttachedToWindow(view: View) {
-                view.nextFocusUpId = trayUpTargetId()
+    }
+
+    private fun tabForView(viewId: Int): ShellTab = when (viewId) {
+        R.id.navTv -> ShellTab.LIVE
+        R.id.navMovies -> ShellTab.VOD
+        R.id.navSeries -> ShellTab.SERIES
+        else -> ShellTab.HOME
+    }
+
+    private fun renderShellState() {
+        val hero = findViewById<View>(R.id.heroBannerRoot)
+        val home = activeTab == ShellTab.HOME
+        hero.visibility = if (home) View.VISIBLE else View.GONE
+
+        val sections = when (activeTab) {
+            ShellTab.HOME -> listOf(
+                ShellSection("LIVE", liveBucket),
+                ShellSection("Filmes", vodBucket),
+                ShellSection("Séries", seriesBucket)
+            )
+            ShellTab.LIVE -> listOf(ShellSection("Live TV", liveBucket))
+            ShellTab.VOD -> listOf(ShellSection("Filmes", vodBucket))
+            ShellTab.SERIES -> listOf(ShellSection("Séries", seriesBucket))
+        }
+        sectionsAdapter.submitSections(sections)
+
+        val selectedId = when (activeTab) {
+            ShellTab.HOME -> R.id.navHome
+            ShellTab.LIVE -> R.id.navTv
+            ShellTab.VOD -> R.id.navMovies
+            ShellTab.SERIES -> R.id.navSeries
+        }
+        listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries).forEach { id ->
+            findViewById<View>(id).isSelected = id == selectedId
+        }
+        activeNavView = findViewById(selectedId)
+        heroWatch.nextFocusUpId = (activeNavView ?: findViewById<View>(R.id.navHome)).id
+        heroDetails.nextFocusUpId = heroWatch.nextFocusUpId
+        val downTarget = if (home) heroWatch.id else trayRecycler.id
+        listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries).forEach { id ->
+            findViewById<View>(id).nextFocusDownId = downTarget
+        }
+        trayRecycler.post {
+            if (home && heroWatch.hasFocus().not() && heroDetails.hasFocus().not()) {
+                // Preserve the current focus when switching tabs; no forced focus jump.
             }
-            override fun onChildViewDetachedFromWindow(view: View) = Unit
-        })
-        updateTrayFocusTargets()
-    }
-
-    private fun trayUpTargetId(): Int =
-        if (catalogStatus.visibility == View.VISIBLE && catalogStatus.isFocusable) {
-            catalogStatus.id
-        } else {
-            (activeNavView ?: findViewById<View>(R.id.navHome)).id
         }
-
-    private fun updateTrayFocusTargets() {
-        val targetId = trayUpTargetId()
-        for (index in 0 until trayRecycler.childCount) {
-            trayRecycler.getChildAt(index).nextFocusUpId = targetId
-        }
-        val downTarget = if (catalogItems.isEmpty() && catalogStatus.visibility == View.VISIBLE) {
-            catalogStatus.id
-        } else {
-            trayRecycler.id
-        }
-        heroWatch.nextFocusDownId = downTarget
-        heroDetails.nextFocusDownId = downTarget
-    }
-
-    private fun renderCatalogSection() {
-        val filtered = when (selectedSection) {
-            1 -> allCatalogItems.filter { it.kind == MediaKind.LIVE }
-            2 -> allCatalogItems.filter { it.kind == MediaKind.VOD }
-            3 -> allCatalogItems.filter { it.kind == MediaKind.SERIES }
-            else -> allCatalogItems
-        }
-        catalogItems = filtered
-        trayAdapter.submitList(filtered)
-        if (filtered.isEmpty() && allCatalogItems.isNotEmpty()) {
-            catalogStatus.text = "Não existem itens nesta secção. Seleciona para atualizar."
-            catalogStatus.visibility = View.VISIBLE
-        }
-        updateTrayFocusTargets()
     }
 
     private fun loadCachedEpg() {
         lifecycleScope.launch {
             val count = withContext(Dispatchers.IO) { epgRepo.loadFromCache() }
-            trayAdapter.refreshEpg()
+            sectionsAdapter.refreshEpg()
             if (count > 0) {
                 focusedItem?.let(::bindHeroFromItem)
                 focusedItem?.let { liveController?.updateEpg(it, epgForItem(it)) }
@@ -576,7 +556,9 @@ class CrystalShellActivity : AppCompatActivity() {
                 focusedCardView?.requestFocus()
             }
         ).also { controller ->
-            val liveQueue = catalogItems.filter { it.kind == MediaKind.LIVE && it.streamUrl.isNotBlank() }
+            val liveQueue = liveBucket.items
+                .filter { it.kind == MediaKind.LIVE && it.streamUrl.isNotBlank() }
+                .ifEmpty { listOf(item).filter { it.kind == MediaKind.LIVE && it.streamUrl.isNotBlank() } }
             controller.setQueue(liveQueue)
             controller.playChannel(item, epgForItem(item))
         }
@@ -609,11 +591,20 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private fun onSectionSelected(index: Int) {
-        selectedSection = index
-        activeNavView = when (index) { 1 -> findViewById(R.id.navTv); 2 -> findViewById(R.id.navMovies); 3 -> findViewById(R.id.navSeries); else -> findViewById(R.id.navHome) }
-        heroWatch.nextFocusUpId = activeNavView!!.id
-        heroDetails.nextFocusUpId = activeNavView!!.id
-        renderCatalogSection()
+        activeTab = when (index) {
+            1 -> ShellTab.LIVE
+            2 -> ShellTab.VOD
+            3 -> ShellTab.SERIES
+            else -> ShellTab.HOME
+        }
+        lastFocusedTab = activeTab
+        activeNavView = when (activeTab) {
+            ShellTab.HOME -> findViewById(R.id.navHome)
+            ShellTab.LIVE -> findViewById(R.id.navTv)
+            ShellTab.VOD -> findViewById(R.id.navMovies)
+            ShellTab.SERIES -> findViewById(R.id.navSeries)
+        }
+        renderShellState()
     }
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
