@@ -25,6 +25,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.crystalplayer.tv.R
+import com.crystalplayer.tv.player.PlaybackPrefsStore
+import com.crystalplayer.tv.player.buildCrystalPlayer
 import com.crystalplayer.tv.data.xtream.LiveChannelsSession
 import com.crystalplayer.tv.data.xtream.XtreamCredentialsStore
 import com.crystalplayer.tv.data.xtream.XtreamLiveCategory
@@ -89,7 +91,7 @@ class LiveTvFragment : Fragment() {
         })
         rvCategories.adapter = categoriesAdapter
         playerView = view.findViewById(R.id.previewPlayerView)
-        previewPlayer = ExoPlayer.Builder(requireContext()).build().also {
+        previewPlayer = buildCrystalPlayer(requireContext(), PlaybackPrefsStore(requireContext()).read(), isLive = true).also {
             playerView?.useController = false
             playerView?.player = it
             it.volume = 0f
