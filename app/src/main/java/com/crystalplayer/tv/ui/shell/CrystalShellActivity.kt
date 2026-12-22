@@ -30,8 +30,14 @@ import com.crystalplayer.tv.xtream.MediaCatalogItem
 import com.crystalplayer.tv.xtream.MediaKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.launch
+import com.crystalplayer.tv.xtream.CatalogLoadState
+import com.crystalplayer.tv.xtream.XtreamCatalogBundle
+import com.crystalplayer.tv.xtream.XtreamHttpException
+import com.crystalplayer.tv.xtream.XtreamParseException
+import java.net.SocketTimeoutException
+import java.io.IOException
 import kotlinx.coroutines.withContext
 
 class CrystalShellActivity : AppCompatActivity() {
@@ -42,6 +48,10 @@ class CrystalShellActivity : AppCompatActivity() {
     private var allCatalogItems: List<MediaCatalogItem> = emptyList()
     private var selectedSection: Int = 0
     private lateinit var catalogStatus: TextView
+    private lateinit var trayRecycler: RecyclerView
+    private lateinit var heroWatch: TextView
+    private lateinit var heroDetails: TextView
+    private var activeNavView: View? = null
     private var focusedCardView: View? = null
     private var liveController: LivePlaybackController? = null
     private var liveLayer: FrameLayout? = null
@@ -60,6 +70,7 @@ class CrystalShellActivity : AppCompatActivity() {
         setupHeroActions()
         heroController = HeroBannerController(findViewById<ConstraintLayout>(R.id.heroBannerRoot), lifecycleScope)
         heroController.bind(HeroBannerUiModel("initial", getString(R.string.app_name), backdropLandscapeUrl = null))
+        bindExplicitDpadNavigation()
         findViewById<View>(R.id.navHome).requestFocus()
         loadCachedEpg()
         loadXtreamCatalog()
@@ -74,12 +85,14 @@ class CrystalShellActivity : AppCompatActivity() {
         )
         tabs.forEachIndexed { index, view ->
             view.isSelected = index == 0
+            if (index == 0) activeNavView = view
             view.setOnFocusChangeListener { target, focused ->
                 target.animate().scaleX(if (focused) 1.05f else 1f)
                     .scaleY(if (focused) 1.05f else 1f)
                     .translationZ(if (focused) 10f else 0f).setDuration(120L).start()
             }
             view.setOnClickListener {
+                activeNavView = view
                 tabs.forEachIndexed { selected, tab -> tab.isSelected = selected == index }
                 onSectionSelected(index)
             }
@@ -93,6 +106,8 @@ class CrystalShellActivity : AppCompatActivity() {
     private fun setupHeroActions() {
         val watch = findViewById<TextView>(R.id.btnHeroWatch)
         val details = findViewById<TextView>(R.id.btnHeroDetails)
+        heroWatch = watch
+        heroDetails = details
         listOf(watch, details).forEach { button ->
             button.setOnFocusChangeListener { view, focused ->
                 view.animate().scaleX(if (focused) 1.06f else 1f)
@@ -138,6 +153,7 @@ class CrystalShellActivity : AppCompatActivity() {
             isFocusable = false
         }
         val recycler = RecyclerView(this).apply {
+            id = View.generateViewId()
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp())
             layoutManager = LinearLayoutManager(this@CrystalShellActivity, RecyclerView.HORIZONTAL, false)
             clipChildren = false
@@ -145,6 +161,7 @@ class CrystalShellActivity : AppCompatActivity() {
             setPadding(4.dp(), 4.dp(), 4.dp(), 10.dp())
             isFocusable = false
         }
+        trayRecycler = recycler
         trayAdapter = MediaTrayAdapter({ item -> focusedCardView = recycler.findFocus() ?: focusedCardView; bindHeroFromItem(item) }, ::onItemPlay, ::epgForItem)
         recycler.adapter = trayAdapter
         content.addView(heading)
@@ -166,33 +183,100 @@ class CrystalShellActivity : AppCompatActivity() {
                 catalogStatus.visibility = View.VISIBLE
                 return@launch
             }
-            catalogStatus.text = "A carregar catálogo Xtream..."
+            catalogStatus.text = "A carregar LIVE, Filmes e Séries..."
             catalogStatus.visibility = View.VISIBLE
-            val result = runCatching {
-                if (!xtreamClient.authenticate(creds)) throw IllegalStateException("Credenciais Xtream inválidas.")
-                coroutineScope {
-                    val live = async(Dispatchers.IO) { xtreamClient.fetchLiveStreams(creds) }
-                    val vod = async(Dispatchers.IO) { xtreamClient.fetchVodStreams(creds) }
-                    val series = async(Dispatchers.IO) { xtreamClient.fetchSeries(creds) }
-                    live.await() + vod.await() + series.await()
-                }
-            }
-            result.onSuccess { items ->
-                allCatalogItems = items.distinctBy { it.id }
-                renderCatalogSection()
-                if (items.isEmpty()) {
-                    catalogStatus.text = "A conta ligou, mas não devolveu canais, filmes ou séries."
-                    catalogStatus.visibility = View.VISIBLE
-                } else {
-                    catalogStatus.visibility = View.GONE
-                    if (focusedItem == null) items.firstOrNull()?.let(::bindHeroFromItem)
-                }
-            }.onFailure { error ->
-                catalogStatus.text = error.message?.takeIf { it.isNotBlank() }
-                    ?: "Não foi possível carregar o catálogo. Verifica a ligação e tenta novamente."
+            val authenticated = runCatching { xtreamClient.authenticate(creds) }.getOrDefault(false)
+            if (!authenticated) {
+                catalogStatus.text = "Autenticação Xtream falhou. Confirma servidor, utilizador e palavra-passe."
                 catalogStatus.visibility = View.VISIBLE
+                return@launch
+            }
+
+            val bundle = supervisorScope {
+                val live = async(Dispatchers.IO) { loadCatalogState { xtreamClient.fetchLiveStreams(creds) } }
+                val vod = async(Dispatchers.IO) { loadCatalogState { xtreamClient.fetchVodStreams(creds) } }
+                val series = async(Dispatchers.IO) { loadCatalogState { xtreamClient.fetchSeries(creds) } }
+                XtreamCatalogBundle(live.await(), vod.await(), series.await())
+            }
+
+            val previous = allCatalogItems
+            val updated = mutableListOf<MediaCatalogItem>()
+            appendCatalogState(updated, bundle.live, MediaKind.LIVE, previous)
+            appendCatalogState(updated, bundle.vod, MediaKind.VOD, previous)
+            appendCatalogState(updated, bundle.series, MediaKind.SERIES, previous)
+            allCatalogItems = updated.distinctBy { it.id }
+            renderCatalogSection()
+            if (focusedItem == null) allCatalogItems.firstOrNull()?.let(::bindHeroFromItem)
+
+            val errors = listOf(bundle.live, bundle.vod, bundle.series)
+                .filterIsInstance<CatalogLoadState.Error>()
+            val empties = listOf(bundle.live, bundle.vod, bundle.series)
+                .filterIsInstance<CatalogLoadState.Empty>()
+            if (errors.isNotEmpty()) {
+                catalogStatus.text = errors.joinToString("  •  ") { it.message } +
+                    if (allCatalogItems.isNotEmpty()) "  ·  Os conteúdos anteriormente carregados foram mantidos." else ""
+                catalogStatus.visibility = View.VISIBLE
+            } else if (allCatalogItems.isEmpty() && empties.size == 3) {
+                catalogStatus.text = "A conta ligou, mas não existem canais, filmes ou séries disponíveis."
+                catalogStatus.visibility = View.VISIBLE
+            } else {
+                catalogStatus.visibility = View.GONE
             }
         }
+    }
+
+    private suspend fun loadCatalogState(
+        fetch: suspend () -> List<MediaCatalogItem>
+    ): CatalogLoadState<MediaCatalogItem> = try {
+        val items = fetch()
+        if (items.isEmpty()) CatalogLoadState.Empty()
+        else CatalogLoadState.Success(items)
+    } catch (error: Throwable) {
+        val kind = when (error) {
+            is XtreamHttpException -> CatalogLoadState.FailureKind.HTTP
+            is SocketTimeoutException -> CatalogLoadState.FailureKind.TIMEOUT
+            is XtreamParseException, is org.json.JSONException -> CatalogLoadState.FailureKind.PARSE
+            is SecurityException -> CatalogLoadState.FailureKind.AUTH
+            is IOException -> CatalogLoadState.FailureKind.NETWORK
+            else -> CatalogLoadState.FailureKind.NETWORK
+        }
+        CatalogLoadState.Error(
+            kind,
+            error.message?.takeIf { it.isNotBlank() } ?: "Falha ao carregar catálogo ($kind).",
+            (error as? XtreamHttpException)?.statusCode
+        )
+    }
+
+    private fun appendCatalogState(
+        target: MutableList<MediaCatalogItem>,
+        state: CatalogLoadState<MediaCatalogItem>,
+        kind: MediaKind,
+        previous: List<MediaCatalogItem>
+    ) {
+        when (state) {
+            is CatalogLoadState.Success -> target += state.items
+            is CatalogLoadState.Error -> target += previous.filter { it.kind == kind }
+            is CatalogLoadState.Empty, CatalogLoadState.Loading -> Unit
+        }
+    }
+
+    private fun bindExplicitDpadNavigation() {
+        val navItems = listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries)
+        navItems.forEach { id ->
+            findViewById<View>(id).nextFocusDownId = heroWatch.id
+        }
+        heroWatch.nextFocusUpId = (activeNavView ?: findViewById<View>(R.id.navHome)).id
+        heroDetails.nextFocusUpId = (activeNavView ?: findViewById<View>(R.id.navHome)).id
+        heroWatch.nextFocusRightId = heroDetails.id
+        heroDetails.nextFocusLeftId = heroWatch.id
+        heroWatch.nextFocusDownId = trayRecycler.id
+        heroDetails.nextFocusDownId = trayRecycler.id
+        trayRecycler.setOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(view: View) {
+                view.nextFocusUpId = heroWatch.id
+            }
+            override fun onChildViewDetachedFromWindow(view: View) = Unit
+        })
     }
 
     private fun renderCatalogSection() {
@@ -431,6 +515,9 @@ class CrystalShellActivity : AppCompatActivity() {
 
     private fun onSectionSelected(index: Int) {
         selectedSection = index
+        activeNavView = when (index) { 1 -> findViewById(R.id.navTv); 2 -> findViewById(R.id.navMovies); 3 -> findViewById(R.id.navSeries); else -> findViewById(R.id.navHome) }
+        heroWatch.nextFocusUpId = activeNavView!!.id
+        heroDetails.nextFocusUpId = activeNavView!!.id
         renderCatalogSection()
     }
 
