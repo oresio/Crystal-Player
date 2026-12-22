@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.crystalplayer.tv.BuildConfig
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.data.OmdbClient
@@ -21,6 +22,7 @@ import com.crystalplayer.tv.data.XtreamCredentials as CatalogXtreamCredentials
 import com.crystalplayer.tv.data.xtream.XtreamCredentialsStore
 import com.crystalplayer.tv.data.xtream.XtreamLiveEpgSource
 import com.crystalplayer.tv.data.xtream.XtreamLiveResult
+import com.crystalplayer.tv.data.xtream.LiveChannelsSession
 import com.crystalplayer.tv.data.WatchProgressStore
 import com.crystalplayer.tv.home.HomeFragment
 import com.crystalplayer.tv.home.HomePosterItem
@@ -117,21 +119,14 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
                         showLiveTvError("O servidor Xtream não devolveu canais.")
                         return@launch
                     }
-                    val items = result.data.map { channel ->
-                        LiveChannelItem(
-                            id = channel.id, number = channel.number, name = channel.name,
-                            logoUrl = channel.logoUrl, streamUrl = channel.streamUrl,
-                            epgTitle = "A carregar EPG...", epgRange = "--:-- - --:--", epgProgress = 0
-                        )
-                    }
-                    val first = items.first()
+                    LiveChannelsSession.updateChannels(result.data)
+                    val first = result.data.first()
                     val playerIntent = Intent(this@TvShellActivity, CrystalPlayerActivity::class.java).apply {
                         putExtra(CrystalPlayerActivity.EXTRA_IS_LIVE, true)
                         putExtra(CrystalPlayerActivity.EXTRA_STREAM_URL, first.streamUrl)
                         putExtra(CrystalPlayerActivity.EXTRA_TITLE, first.name)
-                        putExtra(CrystalPlayerActivity.EXTRA_META_OR_EPG, first.epgTitle)
+                        putExtra(CrystalPlayerActivity.EXTRA_META_OR_EPG, "A carregar EPG...")
                         putExtra(CrystalPlayerActivity.EXTRA_ARTWORK_URL, first.logoUrl)
-                        putExtra(CrystalPlayerActivity.EXTRA_CHANNELS_JSON, CrystalPlayerActivity.serializeLiveChannels(items))
                     }
                     playerActivityLauncher.launch(playerIntent)
                 }
@@ -157,14 +152,19 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
     override fun loadPosterImage(target: ImageView, url: String) {
         val imageUrl = url.trim()
         if (imageUrl.isBlank()) {
-            Glide.with(target).clear(target)
+            Glide.with(target.context).clear(target)
             target.setImageDrawable(null)
-            target.visibility = ImageView.INVISIBLE
+            target.setTag(R.id.tag_poster_url, null)
+            target.visibility = android.view.View.INVISIBLE
             return
         }
-        target.visibility = ImageView.VISIBLE
-        Glide.with(target)
+        target.visibility = android.view.View.VISIBLE
+        target.setTag(R.id.tag_poster_url, imageUrl)
+        Glide.with(target.context)
             .load(imageUrl)
+            .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+            .placeholder(R.drawable.bg_crystal_input)
+            .error(R.drawable.bg_crystal_input)
             .centerCrop()
             .into(target)
     }
