@@ -31,6 +31,7 @@ class LivePlaybackController(
     private var queue: List<MediaCatalogItem> = emptyList()
     private var currentIndex = -1
     private var released = false
+    private var nextTrackType = C.TRACK_TYPE_AUDIO
 
     private val tvTitle = overlayRoot.findViewById<TextView>(R.id.tvLiveChannelTitle)
     private val tvNowNext = overlayRoot.findViewById<TextView>(R.id.tvLiveNowNext)
@@ -47,7 +48,16 @@ class LivePlaybackController(
             }
         }
         btnChannels.setOnClickListener { onRequestChannelList() }
-        btnTracks.setOnClickListener { cycleTrack(C.TRACK_TYPE_AUDIO) }
+        btnTracks.setOnClickListener {
+            val requested = nextTrackType
+            val changed = cycleTrack(requested)
+            nextTrackType = if (requested == C.TRACK_TYPE_AUDIO) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO
+            if (!changed) {
+                val fallback = if (requested == C.TRACK_TYPE_AUDIO) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO
+                cycleTrack(fallback)
+                nextTrackType = requested
+            }
+        }
         btnClose.setOnClickListener { stopAndExit() }
     }
 
@@ -148,19 +158,18 @@ class LivePlaybackController(
         playChannel(queue[next], showOverlayBriefly = true)
     }
 
-    private fun cycleTrack(type: Int) {
-        val exo = player ?: return
+    private fun cycleTrack(type: Int): Boolean {
+        val exo = player ?: return false
         val groups = exo.currentTracks.groups.filter { it.type == type && it.isSupported }
-        if (groups.isEmpty()) return
+        if (groups.isEmpty()) return false
         val selected = groups.indexOfFirst { it.isSelected }
         val next = (selected + 1) % groups.size
-        val builder = trackSelector.buildUponParameters()
-        if (type == C.TRACK_TYPE_AUDIO) {
-            builder.setOverrideForType(TrackSelectionOverride(groups[next].mediaTrackGroup, 0))
-        } else {
-            builder.setOverrideForType(TrackSelectionOverride(groups[next].mediaTrackGroup, 0))
-        }
-        trackSelector.parameters = builder.build()
+        trackSelector.parameters = trackSelector.buildUponParameters()
+            .clearOverridesOfType(type)
+            .setTrackTypeDisabled(type, false)
+            .setOverrideForType(TrackSelectionOverride(groups[next].mediaTrackGroup, 0))
+            .build()
+        return true
     }
 
     private fun bindOverlayMetadata(item: MediaCatalogItem, epg: ChannelEpgNowNext?) {
