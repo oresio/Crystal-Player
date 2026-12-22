@@ -23,13 +23,16 @@ class TmdbClient(
         fetchTrending(mediaType = "movie", limit = limit)
 
     suspend fun getTrendingSeries(limit: Int = 30): List<HomePosterItem> =
-        fetchTrending(mediaType = "tv", limit = limit)
+        fetchTrending(mediaType = "tv", limit = limit, timeWindow = "week")
 
-    private suspend fun fetchTrending(mediaType: String, limit: Int): List<HomePosterItem> =
+    suspend fun getDailyTrendingSeries(limit: Int = 30): List<HomePosterItem> =
+        fetchTrending(mediaType = "tv", limit = limit, timeWindow = "day")
+
+    private suspend fun fetchTrending(mediaType: String, limit: Int, timeWindow: String = "week"): List<HomePosterItem> =
         withContext(Dispatchers.IO) {
             val separator = if (baseUrl.endsWith("/")) "" else "/"
             val authQuery = if (accessToken.isBlank() && apiKey.isNotBlank()) "?api_key=$apiKey" else ""
-            val url = URL("${baseUrl}${separator}trending/$mediaType/week$authQuery")
+            val url = URL("${baseUrl}${separator}trending/$mediaType/$timeWindow$authQuery")
 
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
