@@ -15,7 +15,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.ui.home.HeroBannerBinder
 import com.crystalplayer.tv.ui.home.HeroBannerItem
-import com.crystalplayer.tv.ui.home.HeroTrailerSource
 import com.crystalplayer.tv.ui.home.SectionsAdapter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -109,14 +108,13 @@ class HomeFragment : Fragment() {
     }
 
     private fun toHeroBannerItem(item: HomePosterItem) = HeroBannerItem(
-        id = item.id, title = item.title, backdropUrl = item.backdropUrl ?: item.posterUrl,
-        clearLogoUrl = null, trailerThumbUrl = null,
+        id = item.id, title = item.title, backdropUrl = item.backdropUrl,
+        clearLogoUrl = null, posterUrl = item.posterUrl,
         year = item.year.orEmpty(), genres = "",
         tmdbRating = item.ratings.takeIf { it.contains("TMDB", true) },
         imdbRating = item.ratings.takeIf { it.contains("IMDb", true) },
         scorePercent = item.ratings.takeIf { it.contains("%") },
-        synopsis = item.synopsis,
-        trailer = item.trailerSource?.takeIf { it.isNotBlank() }?.let(::HeroTrailerSource)
+        synopsis = item.synopsis
     )
 
     private fun submitRows(sections: HomeSectionsModel, host: Host, onFocused: (HomePosterItem) -> Unit) {
