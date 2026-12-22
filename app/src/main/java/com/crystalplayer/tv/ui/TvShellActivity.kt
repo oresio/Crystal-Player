@@ -29,7 +29,9 @@ import com.crystalplayer.tv.home.LiveTvFragment
 import com.crystalplayer.tv.home.HomeFragment
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.ui.search.SearchFragment
-import com.crystalplayer.tv.ui.catalog.MoviesFragment
+import com.crystalplayer.tv.ui.movies.MoviesFragment
+import com.crystalplayer.tv.ui.movies.MoviesHeroHost
+import com.crystalplayer.tv.ui.movies.MoviePosterItem
 import com.crystalplayer.tv.ui.series.SeriesFragment
 import com.crystalplayer.tv.ui.series.SeriesHeroHost
 import com.crystalplayer.tv.ui.series.SeriesPosterItem
@@ -45,7 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class TvShellActivity : AppCompatActivity(), HomeFragment.Host, SeriesHeroHost {
+class TvShellActivity : AppCompatActivity(), HomeFragment.Host, SeriesHeroHost, MoviesHeroHost {
 
     private lateinit var topBar: CrystalTopBarView
     private lateinit var watchStore: WatchProgressStore
@@ -165,11 +167,11 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host, SeriesHeroHost {
     }
 
     private fun showFragment(fragment: Fragment) {
-        val isSeries = fragment is SeriesFragment
-        seriesHeroHostView.visibility = if (isSeries) View.VISIBLE else View.GONE
+        val hasHeroFeed = fragment is SeriesFragment || fragment is MoviesFragment
+        seriesHeroHostView.visibility = if (hasHeroFeed) View.VISIBLE else View.GONE
         val content = findViewById<View>(R.id.screen_container)
         (content.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
-            params.topMargin = if (isSeries) (336 * resources.displayMetrics.density).toInt() else 0
+            params.topMargin = if (hasHeroFeed) (336 * resources.displayMetrics.density).toInt() else 0
             content.layoutParams = params
         }
         topBar.bringToFront()
@@ -240,6 +242,29 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host, SeriesHeroHost {
 
     override fun onOpenSeriesDetails(item: SeriesPosterItem) {
         openSeriesDetails(item.source)
+    }
+
+
+    override fun onMovieHeroItemFocused(item: MoviePosterItem) {
+        val source = item.source
+        val hero = HeroBannerItem(
+            id = source.id,
+            title = source.title,
+            backdropUrl = source.backdropUrl,
+            clearLogoUrl = item.clearLogoUrl,
+            year = source.year.orEmpty(),
+            genres = "",
+            tmdbRating = source.ratings.takeIf { it.contains("TMDB", true) },
+            imdbRating = source.ratings.takeIf { it.contains("IMDb", true) },
+            scorePercent = source.ratings.takeIf { it.contains("%") },
+            synopsis = source.synopsis,
+            posterUrl = source.posterUrl
+        )
+        seriesHeroBinder?.bind(listOf(hero))
+    }
+
+    override fun onOpenMoviePlayback(item: MoviePosterItem) {
+        playbackLauncher.open(item.source)
     }
 
     override fun onDestroy() {
