@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/posterRoot"
+    android:layout_width="150dp"
+    android:layout_height="218dp"
+    android:layout_marginEnd="14dp"
+    android:background="@drawable/bg_poster_focus"
+    android:clickable="true"
+    android:focusable="true"
+    android:padding="2.5dp">
+    <ImageView
+        android:id="@+id/ivMoviePoster"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+    <TextView
+        android:id="@+id/tvRankBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_margin="6dp"
+        android:background="#CC060A12"
+        android:paddingHorizontal="7dp"
+        android:paddingVertical="2dp"
+        android:textColor="#38BDF8"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</FrameLayout>
