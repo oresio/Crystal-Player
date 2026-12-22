@@ -79,6 +79,7 @@ class HeroBannerBinder(
 
         if (!sameItem) {
             load(R.id.ivHeroBackdrop, item.backdropUrl)
+            load(R.id.ivTrailerThumb, item.trailerThumbUrl ?: item.backdropUrl)
             val logo = root.findViewById<ImageView>(R.id.ivHeroClearLogo)
             val fallback = root.findViewById<TextView>(R.id.tvHeroTitleFallback)
             if (!item.clearLogoUrl.isNullOrBlank()) {
@@ -93,7 +94,6 @@ class HeroBannerBinder(
             }
         }
 
-        load(R.id.ivTrailerThumb, item.trailer?.streamOrTrailerUrl?.takeIf { it.isNotBlank() } ?: item.backdropUrl)
         text(R.id.tvChipYear, item.year)
         text(R.id.tvChipGenres, item.genres)
         text(R.id.tvChipQuality, item.quality)
