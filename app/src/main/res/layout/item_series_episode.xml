@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="104dp"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:padding="8dp" android:layout_marginBottom="6dp"
+    android:background="@drawable/bg_crystal_row_focus" android:focusable="true">
+    <ImageView android:id="@+id/ivEpisodeStill" android:layout_width="132dp"
+        android:layout_height="84dp" android:scaleType="centerCrop"
+        android:contentDescription="@null" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:orientation="vertical"
+        android:layout_marginStart="14dp">
+        <TextView android:id="@+id/tvEpisodeTitle" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="#F8FAFC"
+            android:textSize="16sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tvEpisodeMeta" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:textColor="#94A3B8" android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>
