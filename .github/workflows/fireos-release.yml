@@ -89,7 +89,7 @@ jobs:
 
       - name: Verify APK signature
         run: |
-          apksigner verify --verbose "release-output/CrystalPlayer.00.00.07-FireOS8.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "release-output/CrystalPlayer.00.00.07-FireOS8.apk"
 
       - name: Remove temporary keystore
         if: always()
