@@ -2,19 +2,19 @@
     <item android:state_focused="true">
         <shape android:shape="rectangle">
             <corners android:radius="10dp" />
-            <solid android:color="@android:color/transparent" />
+            <solid android:color="@color/crystal_input_focused" />
             <stroke
-                android:width="2.5dp"
-                android:color="#39D0FF" />
+                android:width="2dp"
+                android:color="@color/crystal_accent" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <corners android:radius="10dp" />
-            <solid android:color="@android:color/transparent" />
+            <solid android:color="@color/crystal_surface" />
             <stroke
                 android:width="1dp"
-                android:color="#1AFFFFFF" />
+                android:color="@color/crystal_border_idle" />
         </shape>
     </item>
 </selector>
