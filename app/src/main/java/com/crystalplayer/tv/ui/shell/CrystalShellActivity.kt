@@ -203,7 +203,7 @@ class CrystalShellActivity : AppCompatActivity() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                catalogStatus.text = if (error is XtreamHttpException && error.statusCode in 401..403) {
+                catalogStatus.text = if (error is XtreamHttpException && error.statusCode in setOf(401, 403)) {
                     "Autenticação recusada pelo servidor. Confirma servidor, utilizador e palavra-passe."
                 } else {
                     error.message?.takeIf { it.isNotBlank() }
@@ -269,7 +269,7 @@ class CrystalShellActivity : AppCompatActivity() {
         throw cancelled
     } catch (error: Exception) {
         val kind = when (error) {
-            is XtreamHttpException -> if (error.statusCode in 401..403) {
+            is XtreamHttpException -> if (error.statusCode in setOf(401, 403)) {
                 CatalogLoadState.FailureKind.AUTH
             } else {
                 CatalogLoadState.FailureKind.HTTP
