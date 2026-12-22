@@ -20,9 +20,8 @@
     <include
         layout="@layout/view_hero_banner_tv"
         android:layout_width="0dp"
-        android:layout_height="0dp"
+        android:layout_height="390dp"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHeight_percent="0.54"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/topBar" />
 
