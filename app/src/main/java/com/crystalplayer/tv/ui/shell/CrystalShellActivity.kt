@@ -51,8 +51,6 @@ class CrystalShellActivity : AppCompatActivity() {
     private var activeTab: ShellTab = ShellTab.HOME
     private var lastFocusedTab: ShellTab = ShellTab.HOME
     private lateinit var trayRecycler: RecyclerView
-    private lateinit var heroWatch: TextView
-    private lateinit var heroDetails: TextView
     private var focusedCardView: View? = null
     private var liveController: LivePlaybackController? = null
     private var liveLayer: FrameLayout? = null
@@ -67,7 +65,6 @@ class CrystalShellActivity : AppCompatActivity() {
         setContentView(R.layout.activity_crystal_shell)
         setupNavigation()
         setupTray()
-        setupHeroActions()
         heroController = HeroBannerController(findViewById<ConstraintLayout>(R.id.heroBannerRoot), lifecycleScope)
         heroController.bind(HeroBannerUiModel("initial", getString(R.string.app_name), backdropLandscapeUrl = null))
         bindExplicitDpadNavigation()
@@ -91,10 +88,6 @@ class CrystalShellActivity : AppCompatActivity() {
                     .translationZ(if (focused) 10f else 0f).setDuration(120L).start()
                 if (focused) {
                     lastFocusedTab = tabForView(target.id)
-                    if (::heroWatch.isInitialized && ::heroDetails.isInitialized) {
-                        heroWatch.nextFocusUpId = target.id
-                        heroDetails.nextFocusUpId = target.id
-                    }
                 }
             }
             view.setOnClickListener {
@@ -105,32 +98,6 @@ class CrystalShellActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.btnSearch).setOnFocusChangeListener { view, focused ->
             view.animate().scaleX(if (focused) 1.05f else 1f)
                 .scaleY(if (focused) 1.05f else 1f).setDuration(120L).start()
-        }
-    }
-
-    private fun setupHeroActions() {
-        val watch = findViewById<TextView>(R.id.btnHeroWatch)
-        val details = findViewById<TextView>(R.id.btnHeroDetails)
-        heroWatch = watch
-        heroDetails = details
-        listOf(watch, details).forEach { button ->
-            button.setOnFocusChangeListener { view, focused ->
-                view.animate().scaleX(if (focused) 1.06f else 1f)
-                    .scaleY(if (focused) 1.06f else 1f)
-                    .translationZ(if (focused) 10f else 0f).setDuration(120L).start()
-            }
-        }
-        watch.setOnClickListener { focusedItem?.let(::onItemPlay) }
-        details.setOnClickListener {
-            val item = focusedItem ?: return@setOnClickListener
-            val detailsText = listOfNotNull(item.year, item.genres, item.overview)
-                .filter { it.isNotBlank() }.joinToString("\\n\\n")
-                .ifBlank { "Não existe informação adicional disponível." }
-            AlertDialog.Builder(this)
-                .setTitle(item.title)
-                .setMessage(detailsText)
-                .setPositiveButton("Fechar", null)
-                .show()
         }
     }
 
@@ -297,40 +264,18 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private fun bindExplicitDpadNavigation() {
-        val navItems = listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries)
-        navItems.forEach { id ->
-            findViewById<View>(id).nextFocusDownId = heroWatch.id
-        }
-        heroWatch.nextFocusUpId = navViewId(lastFocusedTab)
-        heroDetails.nextFocusUpId = navViewId(lastFocusedTab)
-        heroWatch.nextFocusRightId = heroDetails.id
-        heroDetails.nextFocusLeftId = heroWatch.id
-        heroWatch.nextFocusDownId = trayRecycler.id
-        heroDetails.nextFocusDownId = trayRecycler.id
-        listOf(heroWatch, heroDetails).forEach { button ->
-            button.setOnKeyListener { _, keyCode, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    sectionsAdapter.focusFirstAvailableItem()
-                    true
-                } else {
-                    false
-                }
-            }
+        listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries).forEach { id ->
+            findViewById<View>(id).nextFocusDownId = R.id.shellTrayContainer
         }
     }
 
     private fun onSectionBoundaryFocus(direction: Int) {
-        val targetId = when {
-            direction == View.FOCUS_UP && activeTab == ShellTab.HOME -> null
-            direction == View.FOCUS_DOWN && activeTab == ShellTab.HOME -> null
-            direction == View.FOCUS_UP -> navViewId(lastFocusedTab)
-            else -> navViewId(activeTab)
-        }
-        if (targetId == null) {
-            heroWatch.requestFocus()
-        } else {
-            findViewById<View>(targetId).requestFocus()
-        }
+        val tab = if (direction == View.FOCUS_UP) lastFocusedTab else activeTab
+        val target = findViewById<View>(navViewId(tab))
+            .takeIf { it.isShown && it.isFocusable && it.isEnabled }
+            ?: findViewById<View>(R.id.navHome)
+                .takeIf { it.isShown && it.isFocusable && it.isEnabled }
+        target?.requestFocus()
     }
 
     private fun navViewId(tab: ShellTab): Int = when (tab) {
@@ -373,11 +318,8 @@ class CrystalShellActivity : AppCompatActivity() {
         listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries).forEach { id ->
             findViewById<View>(id).isSelected = id == selectedId
         }
-        heroWatch.nextFocusUpId = navViewId(lastFocusedTab)
-        heroDetails.nextFocusUpId = heroWatch.nextFocusUpId
-        val downTarget = if (home) heroWatch.id else trayRecycler.id
         listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries).forEach { id ->
-            findViewById<View>(id).nextFocusDownId = downTarget
+            findViewById<View>(id).nextFocusDownId = R.id.shellTrayContainer
         }
     }
 
