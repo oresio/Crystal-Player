@@ -312,7 +312,7 @@ class CrystalShellActivity : AppCompatActivity() {
         heroDetails.nextFocusLeftId = heroWatch.id
         heroWatch.nextFocusDownId = trayRecycler.id
         heroDetails.nextFocusDownId = trayRecycler.id
-        trayRecycler.setOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+        trayRecycler.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) {
                 view.nextFocusUpId = trayUpTargetId()
             }
