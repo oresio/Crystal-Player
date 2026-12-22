@@ -85,9 +85,9 @@ class SeriesFragment : Fragment() {
                         series = allSeries,
                         trendingMoviesTmdb = emptyList(),
                         trendingSeriesTmdb = result.dailyTrending,
-                        limitPerRow = 10
+                        limitPerRow = Int.MAX_VALUE
                     )
-                    val topTen = sections.trendingSeriesInList.mapIndexed { index, item -> item.toSeriesPoster(index + 1) }
+                    val topTen = sections.trendingSeriesInList.take(10).mapIndexed { index, item -> item.toSeriesPoster(index + 1) }
                     val continueItems = result.continueWatching.map { saved ->
                         val current = allSeries.firstOrNull { it.id == saved.id } ?: saved
                         current.toSeriesPoster()
