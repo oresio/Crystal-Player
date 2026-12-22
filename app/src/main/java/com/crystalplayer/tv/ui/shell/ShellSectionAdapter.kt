@@ -33,20 +33,67 @@ class ShellSectionAdapter(
     private val onItemFocused: (MediaCatalogItem) -> Unit,
     private val onItemPlay: (MediaCatalogItem) -> Unit,
     private val epgLookup: (MediaCatalogItem) -> ChannelEpgNowNext?,
-    private val onRetry: () -> Unit
+    private val onRetry: () -> Unit,
+    private val onBoundaryFocus: (Int) -> Unit
 ) : RecyclerView.Adapter<ShellSectionAdapter.SectionVH>() {
 
     private val sections = mutableListOf<ShellSection>()
     private val activeAdapters = linkedSetOf<MediaTrayAdapter>()
+    private var outerRecycler: RecyclerView? = null
 
     init {
         setHasStableIds(false)
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        outerRecycler = recyclerView
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        if (outerRecycler === recyclerView) outerRecycler = null
     }
 
     fun submitSections(next: List<ShellSection>) {
         sections.clear()
         sections.addAll(next)
         notifyDataSetChanged()
+    }
+
+    fun focusFirstAvailableItem() {
+        val target = sections.indexOfFirst { it.bucket.items.isNotEmpty() }
+        if (target >= 0) {
+            focusSection(target, View.FOCUS_DOWN)
+        } else {
+            outerRecycler?.findViewHolderForAdapterPosition(0)?.itemView
+                ?.findViewById<TextView>(android.R.id.text1)?.requestFocus()
+        }
+    }
+
+    private fun moveVertical(fromPosition: Int, direction: Int): Boolean {
+        val step = if (direction == View.FOCUS_DOWN) 1 else -1
+        var target = fromPosition + step
+        while (target in sections.indices) {
+            if (sections[target].bucket.items.isNotEmpty()) {
+                focusSection(target, direction)
+                return true
+            }
+            target += step
+        }
+        onBoundaryFocus(direction)
+        return true
+    }
+
+    private fun focusSection(position: Int, direction: Int) {
+        val parent = outerRecycler ?: return
+        parent.scrollToPosition(position)
+        parent.post {
+            val holder = parent.findViewHolderForAdapterPosition(position) as? SectionVH ?: return@post
+            val targetPosition = if (direction == View.FOCUS_DOWN) 0 else holder.cards.adapter?.itemCount?.minus(1) ?: 0
+            holder.cards.scrollToPosition(targetPosition)
+            holder.cards.post {
+                holder.cards.findViewHolderForAdapterPosition(targetPosition)?.itemView?.requestFocus()
+            }
+        }
     }
 
     fun refreshEpg() {
@@ -147,7 +194,8 @@ class ShellSectionAdapter(
             val adapter = boundAdapter ?: MediaTrayAdapter(
                 onItemFocused,
                 onItemPlay,
-                epgLookup
+                epgLookup,
+                onVerticalMove = { _, direction -> moveVertical(bindingAdapterPosition, direction) }
             ).also {
                 boundAdapter = it
                 activeAdapters += it
