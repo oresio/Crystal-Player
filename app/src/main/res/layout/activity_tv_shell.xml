@@ -14,6 +14,6 @@
     <com.crystalplayer.tv.ui.CrystalTopBarView
         android:id="@+id/crystal_top_bar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="72dp"
         android:layout_gravity="top" />
 </FrameLayout>
