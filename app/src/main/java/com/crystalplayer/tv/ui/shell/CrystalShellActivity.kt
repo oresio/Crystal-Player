@@ -95,7 +95,10 @@ class CrystalShellActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val count = withContext(Dispatchers.IO) { epgRepo.loadFromCache() }
             trayAdapter.refreshEpg()
-            if (count > 0) focusedItem?.let(::bindHeroFromItem)
+            if (count > 0) {
+                focusedItem?.let(::bindHeroFromItem)
+                focusedItem?.let { liveController?.updateEpg(it, epgForItem(it)) }
+            }
         }
     }
 
