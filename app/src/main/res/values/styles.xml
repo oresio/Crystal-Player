@@ -10,7 +10,7 @@
         <item name="android:statusBarColor">@color/crystal_bg_void</item>
     </style>
 
-    <style name="Theme.CrystalPlayer.Tv" parent="Theme.Leanback" />
+    <style name="CrystalTopBarTab">\n        <item name="android:layout_width">wrap_content</item>\n        <item name="android:layout_height">match_parent</item>\n        <item name="android:gravity">center</item>\n        <item name="android:clickable">true</item>\n        <item name="android:focusable">true</item>\n        <item name="android:paddingStart">20dp</item>\n        <item name="android:paddingEnd">20dp</item>\n        <item name="android:textColor">#E2E8F0</item>\n        <item name="android:textSize">15sp</item>\n    </style>\n\n    <style name="Theme.CrystalPlayer.Tv" parent="Theme.Leanback" />
 
     <style name="CrystalCard">
         <item name="android:background">@color/crystal_surface</item>
