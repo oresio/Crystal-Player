@@ -16,12 +16,17 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.data.xtream.LiveChannelsSession
+import com.crystalplayer.tv.data.xtream.XtreamCredentialsStore
+import com.crystalplayer.tv.data.xtream.XtreamLiveEpgSource
+import com.crystalplayer.tv.data.xtream.XtreamLiveResult
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.home.SearchCatalogSession
 import com.crystalplayer.tv.ui.player.CrystalPlayerActivity
 import com.crystalplayer.tv.ui.series.SeriesDetailsActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 class SearchFragment : Fragment() {
@@ -56,11 +61,27 @@ class SearchFragment : Fragment() {
         val seriesItems = SearchCatalogSession.seriesItems()
         movies = movieItems.map { SearchableEntry(it.id, it.title, it.year, SearchMediaType.MOVIE, it.posterUrl, it.streamUrl) }
         series = seriesItems.map { SearchableEntry(it.id, it.title, it.year, SearchMediaType.SERIES, it.posterUrl, null) }
-        live = LiveChannelsSession.channels.value.map {
-            SearchableEntry("live_${it.id}", it.name, null, SearchMediaType.LIVE_TV, it.logoUrl, it.streamUrl)
-        }
+        refreshLiveCatalog()
         scheduleFilter()
         keypad.requestFocus()
+    }
+
+    private fun refreshLiveCatalog() {
+        val cached = LiveChannelsSession.channels.value
+        if (cached.isNotEmpty()) {
+            live = cached.map { SearchableEntry("live_" + it.id, it.name, null, SearchMediaType.LIVE_TV, it.logoUrl, it.streamUrl) }
+            scheduleFilter()
+            return
+        }
+        val credentials = XtreamCredentialsStore(requireContext()).load() ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { XtreamLiveEpgSource().fetchLiveStreams(credentials) }
+            if (result is XtreamLiveResult.Success) {
+                LiveChannelsSession.updateChannels(result.data)
+                live = result.data.map { SearchableEntry("live_" + it.id, it.name, null, SearchMediaType.LIVE_TV, it.logoUrl, it.streamUrl) }
+                scheduleFilter()
+            }
+        }
     }
 
     private fun bindFilters(root: View) {
