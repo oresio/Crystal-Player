@@ -73,6 +73,10 @@ class ShellSectionAdapter(
     }
 
     private fun moveVertical(fromPosition: Int, direction: Int): Boolean {
+        if (fromPosition == RecyclerView.NO_POSITION) {
+            onBoundaryFocus(direction)
+            return true
+        }
         val step = if (direction == View.FOCUS_DOWN) 1 else -1
         var target = fromPosition + step
         while (target in sections.indices) {
@@ -203,7 +207,7 @@ class ShellSectionAdapter(
                 boundAdapter = it
                 activeAdapters += it
             }
-            cards.adapter = adapter
+            if (cards.adapter !== adapter) cards.adapter = adapter
             adapter.submitList(bucket.items)
             cards.visibility = if (bucket.items.isEmpty()) View.GONE else View.VISIBLE
             if (bucket.items.isEmpty()) {
