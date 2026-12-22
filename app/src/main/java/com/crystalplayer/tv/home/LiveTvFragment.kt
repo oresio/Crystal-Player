@@ -134,7 +134,11 @@ class LiveTvFragment : Fragment() {
         categoryBackCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (drawer?.visibility == View.VISIBLE) closeCategoryDrawer(rvChannels)
-                else isEnabled = false
+                else {
+                    isEnabled = false
+                    requireActivity().onBackPressedDispatcher.onBackPressed()
+                    if (isAdded && !requireActivity().isFinishing) isEnabled = true
+                }
             }
         }.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
         rvCategories.setOnKeyListener { _, keyCode, event ->
