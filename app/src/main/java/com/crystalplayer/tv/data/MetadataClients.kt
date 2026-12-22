@@ -20,7 +20,10 @@ class TmdbClient(
     private val baseUrl: String = BuildConfig.TMDB_BASE_URL
 ) {
     suspend fun getTrendingMovies(limit: Int = 30): List<HomePosterItem> =
-        fetchTrending(mediaType = "movie", limit = limit)
+        fetchTrending(mediaType = "movie", limit = limit, timeWindow = "week")
+
+    suspend fun getDailyTrendingMovies(limit: Int = 30): List<HomePosterItem> =
+        fetchTrending(mediaType = "movie", limit = limit, timeWindow = "day")
 
     suspend fun getTrendingSeries(limit: Int = 30): List<HomePosterItem> =
         fetchTrending(mediaType = "tv", limit = limit, timeWindow = "week")
