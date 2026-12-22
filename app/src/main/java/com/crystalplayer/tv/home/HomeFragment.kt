@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.ui.home.HeroBannerBinder
 import com.crystalplayer.tv.ui.home.HeroBannerItem
+import com.crystalplayer.tv.ui.home.SectionsAdapter
 import kotlinx.coroutines.launch
 
 class HomeFragment : Fragment() {
@@ -133,7 +134,15 @@ class HomeFragment : Fragment() {
             HomeRow(HomeRowType.IPTV_RECENT_MOVIES, "Últimos filmes adicionados", sections.latestMoviesInList),
             HomeRow(HomeRowType.IPTV_RECENT_SERIES, "Últimas séries adicionadas", sections.latestSeriesInList)
         ).filter { it.items.isNotEmpty() }
-        rowsRecycler.adapter = HomeRowsAdapter(rows, host::loadPosterImage, onFocused, host::onOpenMediaItem)
+
+        rowsRecycler.layoutManager = LinearLayoutManager(
+            requireContext(), LinearLayoutManager.VERTICAL, false
+        )
+        rowsRecycler.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        rowsRecycler.adapter = SectionsAdapter(
+            onItemClick = host::onOpenMediaItem,
+            onItemFocused = onFocused
+        ).also { it.submitSections(rows) }
     }
 
     override fun onDestroyView() {
