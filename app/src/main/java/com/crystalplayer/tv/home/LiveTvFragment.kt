@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
@@ -65,8 +66,14 @@ class LiveTvFragment : Fragment() {
         val rvCategories = view.findViewById<RecyclerView>(R.id.rvCategories)
         rvChannels.layoutManager = LinearLayoutManager(requireContext())
         rvCategories.layoutManager = LinearLayoutManager(requireContext())
-        channelsAdapter = LiveChannelAdapter { selectChannel(it, view, creds) }
-        categoriesAdapter = LiveCategoryAdapter { selectCategory(it, view) }
+        channelsAdapter = LiveChannelAdapter(
+            onClick = { selectChannel(it, view, creds) },
+            onLeft = { openCategoryDrawer(rvCategories) }
+        )
+        categoriesAdapter = LiveCategoryAdapter(
+            onClick = { selectCategory(it, view) },
+            onRight = { closeCategoryDrawer(rvChannels) }
+        )
         rvChannels.adapter = channelsAdapter
         rvCategories.adapter = categoriesAdapter
         playerView = view.findViewById(R.id.previewPlayerView)
@@ -120,6 +127,11 @@ class LiveTvFragment : Fragment() {
             if (event.action == KeyEvent.ACTION_DOWN && (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_BACK)) {
                 closeCategoryDrawer(rvChannels); true
             } else false
+        }
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() { closeCategoryDrawer(rvChannels) }
+        }).also { callback ->
+            drawer?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> callback.isEnabled = drawer?.visibility == View.VISIBLE }
         }
         rvCategories.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -251,7 +263,7 @@ class LiveTvFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private class LiveChannelAdapter(private val click: (XtreamLiveChannel) -> Unit) :
+    private class LiveChannelAdapter(private val onClick: (XtreamLiveChannel) -> Unit, private val onLeft: () -> Unit) :
         RecyclerView.Adapter<LiveChannelAdapter.Holder>() {
         private var items: List<XtreamLiveChannel> = emptyList()
         private var selectedId: String? = null
@@ -278,12 +290,15 @@ class LiveTvFragment : Fragment() {
             h.itemView.isSelected = selectedId == item.id
             if (item.logoUrl.isNullOrBlank()) { Glide.with(h.logo).clear(h.logo); h.logo.setImageDrawable(null) }
             else Glide.with(h.logo).load(item.logoUrl).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).into(h.logo)
-            h.itemView.setOnClickListener { click(item) }
+            h.itemView.setOnClickListener { onClick(item) }
+            h.itemView.setOnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) { onLeft(); true } else false
+            }
         }
         override fun getItemCount() = items.size
     }
 
-    private class LiveCategoryAdapter(private val click: (XtreamLiveCategory) -> Unit) :
+    private class LiveCategoryAdapter(private val onClick: (XtreamLiveCategory) -> Unit, private val onRight: () -> Unit) :
         RecyclerView.Adapter<LiveCategoryAdapter.Holder>() {
         private var items: List<XtreamLiveCategory> = emptyList()
         private var active = ALL_ID
@@ -316,7 +331,10 @@ class LiveTvFragment : Fragment() {
             h.label.setTextColor(if (selected) 0xFF38BDF8.toInt() else 0xFFF8FAFC.toInt())
             h.marker.setBackgroundColor(if (selected) 0xFF38BDF8.toInt() else 0x00000000)
             h.marker.layoutParams = h.marker.layoutParams.apply { width = dpStatic(h.itemView, 4); height = dpStatic(h.itemView, 28) }
-            h.itemView.setOnClickListener { click(item) }
+            h.itemView.setOnClickListener { onClick(item) }
+            h.itemView.setOnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { onRight(); true } else false
+            }
             h.itemView.setOnFocusChangeListener { v, focused ->
                 if (focused) v.setBackgroundColor(0x2238BDF8) else v.setBackgroundColor(0x00101120)
             }
