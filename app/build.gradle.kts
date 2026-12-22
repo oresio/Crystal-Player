@@ -37,8 +37,8 @@ android {
         applicationId = "com.crystalplayer.tv"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "00.00.01"
 
         buildConfigField("String", "TMDB_API_KEY", buildConfigString(propOrEnv("TMDB_API_KEY")))
         buildConfigField("String", "TMDB_ACCESS_TOKEN", buildConfigString(propOrEnv("TMDB_ACCESS_TOKEN")))
