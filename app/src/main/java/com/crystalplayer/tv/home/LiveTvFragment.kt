@@ -38,6 +38,8 @@ import com.crystalplayer.tv.ui.player.CrystalPlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 class LiveTvFragment : Fragment() {
     private val source = XtreamLiveEpgSource()
@@ -57,6 +59,9 @@ class LiveTvFragment : Fragment() {
     private var muted = true
     private var paused = false
     private var favorite = false
+    private var epgDebounceJob: Job? = null
+    private var epgRequestToken = 0L
+    private var previewReleasedForFullscreen = false
     private val epgLoading = mutableSetOf<String>()
     private val epgLoaded = mutableSetOf<String>()
 
@@ -76,7 +81,8 @@ class LiveTvFragment : Fragment() {
         rvCategories.layoutManager = LinearLayoutManager(requireContext())
         channelsAdapter = LiveChannelAdapter(
             onClick = { onChannelClicked(it, view, creds) },
-            onLeft = { openCategoryDrawer(rvCategories) }
+            onLeft = { openCategoryDrawer(rvCategories) },
+            onFocused = { focused -> onChannelFocused(focused, view, creds) }
         )
         categoriesAdapter = LiveCategoryAdapter(
             onClick = { selectCategory(it, view) },
@@ -110,8 +116,11 @@ class LiveTvFragment : Fragment() {
         view.findViewById<Button>(R.id.btnFullscreen).setOnClickListener {
             currentChannel?.let { launchFullscreenLive(it, view) }
         }
-        view.findViewById<Button>(R.id.btnRecord).setOnClickListener {
-            Toast.makeText(requireContext(), "A gravação não está disponível neste player.", Toast.LENGTH_SHORT).show()
+        view.findViewById<Button>(R.id.btnRecord).apply {
+            setOnClickListener(null)
+            isFocusable = false
+            isClickable = false
+            visibility = View.GONE
         }
         view.findViewById<Button>(R.id.btnFavorite).setOnClickListener {
             favorite = !favorite
@@ -174,12 +183,21 @@ class LiveTvFragment : Fragment() {
         activeCategoryId = category.id.takeUnless { it == ALL_ID }
         categoriesAdapter?.setActive(category.id)
         applyCategory(activeCategoryId, root)
+        if (activeChannelId != null && visibleChannels.none { it.id == activeChannelId }) {
+            activeChannelId = null
+            currentChannel = null
+            epgDebounceJob?.cancel()
+            epgRequestToken++
+            releasePreviewPlayer()
+            showNeutralEpg(root)
+            channelsAdapter?.setSelected(null)
+        }
         closeCategoryDrawer(root.findViewById(R.id.rvLiveChannels))
     }
 
     private fun applyCategory(id: String?, root: View) {
         visibleChannels = if (id == null) allChannels else allChannels.filter { it.categoryId == id }
-        channelsAdapter?.submit(visibleChannels, currentChannel?.id)
+        channelsAdapter?.submit(visibleChannels, activeChannelId)
         root.findViewById<RecyclerView>(R.id.rvLiveChannels).post {
             root.findViewById<RecyclerView>(R.id.rvLiveChannels).findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
         }
@@ -197,12 +215,17 @@ class LiveTvFragment : Fragment() {
             root.findViewById<ImageButton>(R.id.btnPreviewMute).contentDescription = "Silenciar"
             return
         }
-        if (now - lastClickTimestampMs >= 180L) launchFullscreenLive(channel, root)
+        if (now - lastClickTimestampMs >= 180L) {
+            lastClickTimestampMs = now
+            launchFullscreenLive(channel, root)
+        }
     }
 
     private fun launchFullscreenLive(channel: XtreamLiveChannel, root: View) {
-        previewPlayer?.pause()
-        playerView?.player = null
+        epgDebounceJob?.cancel()
+        epgRequestToken++
+        releasePreviewPlayer()
+        previewReleasedForFullscreen = true
         val intent = Intent(requireContext(), CrystalPlayerActivity::class.java).apply {
             putExtra(CrystalPlayerActivity.EXTRA_IS_LIVE, true)
             putExtra(CrystalPlayerActivity.EXTRA_STREAM_URL, channel.streamUrl)
@@ -213,41 +236,111 @@ class LiveTvFragment : Fragment() {
         startActivity(intent)
     }
 
-    private fun selectChannel(channel: XtreamLiveChannel, root: View, creds: com.crystalplayer.tv.data.xtream.XtreamCredentials) {
+    private fun onChannelFocused(
+        channel: XtreamLiveChannel,
+        root: View,
+        creds: com.crystalplayer.tv.data.xtream.XtreamCredentials
+    ) {
         currentChannel = channel
+        loadImage(root.findViewById(R.id.ivEpgChannelLogo), channel.logoUrl)
+        root.findViewById<TextView>(R.id.tvEpgChannelName).text = channel.name
+        val cached = LiveChannelsSession.epgFor(channel.id)
+        if (cached != null) bindEpg(cached, root) else showNeutralEpg(root)
+        epgDebounceJob?.cancel()
+        val token = ++epgRequestToken
+        epgDebounceJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(400L)
+            if (currentChannel?.id != channel.id || token != epgRequestToken) return@launch
+            loadEpgForChannel(channel, root, creds, token)
+        }
+    }
+
+    private fun selectChannel(
+        channel: XtreamLiveChannel,
+        root: View,
+        creds: com.crystalplayer.tv.data.xtream.XtreamCredentials
+    ) {
+        currentChannel = channel
+        activeChannelId = channel.id
         channelsAdapter?.setSelected(channel.id)
-        previewPlayer?.apply {
+        val player = ensurePreviewPlayer()
+        player?.apply {
+            volume = if (muted) 0f else 1f
             setMediaItem(MediaItem.fromUri(channel.streamUrl))
             prepare()
-            playWhenReady = true
+            playWhenReady = !paused
         }
         val prefs = requireContext().getSharedPreferences("crystal_live_favorites", 0)
         favorite = prefs.getBoolean(channel.id, false)
         root.findViewById<Button>(R.id.btnFavorite).text = if (favorite) "★ Favorito" else "Favorito"
-        loadImage(root.findViewById(R.id.ivEpgChannelLogo), channel.logoUrl)
-        root.findViewById<TextView>(R.id.tvEpgChannelName).text = channel.name
-        root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = "A carregar programação..."
+        onChannelFocused(channel, root, creds)
+    }
+
+    private fun showNeutralEpg(root: View) {
+        root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = "Sem informação EPG"
         root.findViewById<TextView>(R.id.tvEpgMeta).text = "EPG Xtream"
-        root.findViewById<TextView>(R.id.tvEpgSynopsis).text = "Informação de programação fornecida pelo servidor."
+        root.findViewById<TextView>(R.id.tvEpgSynopsis).text = "Sem informação de programação disponível."
         root.findViewById<TextView>(R.id.tvSlotNowRange).text = "AGORA"
-        root.findViewById<TextView>(R.id.tvSlotNowTitle).text = "A carregar..."
+        root.findViewById<TextView>(R.id.tvSlotNowTitle).text = "Sem informação EPG"
         root.findViewById<TextView>(R.id.tvSlotNextRange).text = "A SEGUIR"
-        root.findViewById<TextView>(R.id.tvSlotNextTitle).text = "Sem dados"
+        root.findViewById<TextView>(R.id.tvSlotNextTitle).text = "A seguir indisponível"
         root.findViewById<TextView>(R.id.tvSlotLaterRange).text = "PRÓXIMO"
-        root.findViewById<TextView>(R.id.tvSlotLaterTitle).text = "Sem dados"
-        root.findViewById<ProgressBar>(R.id.pbSlotNow).progress = 0
-        viewLifecycleOwner.lifecycleScope.launch {
-            val epg = withContext(Dispatchers.IO) { source.fetchShortEpg(creds, channel.id) }
-            if (currentChannel?.id != channel.id) return@launch
-            if (epg is XtreamLiveResult.Success) {
-                val summary = epg.data
-                LiveChannelsSession.updateEpg(channel.id, summary)
-                bindEpg(summary, root)
+        root.findViewById<TextView>(R.id.tvSlotLaterTitle).text = "Indisponível"
+        root.findViewById<ProgressBar>(R.id.pbSlotNow).apply { progress = 0; visibility = View.GONE }
+    }
+
+    private suspend fun loadEpgForChannel(
+        channel: XtreamLiveChannel,
+        root: View,
+        creds: com.crystalplayer.tv.data.xtream.XtreamCredentials,
+        token: Long
+    ) {
+        val cached = LiveChannelsSession.epgFor(channel.id)
+        if (cached != null && System.currentTimeMillis() - cached.fetchedAtMs < EPG_TTL_MS) {
+            if (currentChannel?.id == channel.id && token == epgRequestToken) bindEpg(cached, root)
+            return
+        }
+        if (!epgLoading.add(channel.id)) return
+        try {
+            val result = withContext(Dispatchers.IO) { source.fetchShortEpg(creds, channel.id) }
+            if (result is XtreamLiveResult.Success) {
+                LiveChannelsSession.updateEpg(channel.id, result.data)
+                epgLoaded.add(channel.id)
+                if (currentChannel?.id == channel.id && token == epgRequestToken) bindEpg(result.data, root)
                 channelsAdapter?.notifyDataSetChanged()
-            } else {
-                root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = "Sem informação EPG"
-                root.findViewById<TextView>(R.id.tvSlotNowTitle).text = "Sem dados"
+            } else if (currentChannel?.id == channel.id && token == epgRequestToken) {
+                showNeutralEpg(root)
             }
+        } finally {
+            epgLoading.remove(channel.id)
+        }
+    }
+
+    private fun ensurePreviewPlayer(): ExoPlayer? {
+        val context = context ?: return null
+        val view = playerView ?: return null
+        val existing = previewPlayer
+        if (existing != null) {
+            if (view.player !== existing) view.player = existing
+            return existing
+        }
+        val created = buildCrystalPlayer(context, PlaybackPrefsStore(context).read(), isLive = true)
+        created.volume = if (muted) 0f else 1f
+        view.useController = false
+        view.player = created
+        previewPlayer = created
+        return created
+    }
+
+    private fun releasePreviewPlayer() {
+        val old = previewPlayer
+        previewPlayer = null
+        playerView?.player = null
+        old?.run {
+            playWhenReady = false
+            stop()
+            clearMediaItems()
+            release()
         }
     }
 
@@ -274,7 +367,10 @@ class LiveTvFragment : Fragment() {
         root.findViewById<TextView>(R.id.tvSlotNextTitle).text = epg.nextTitle
         root.findViewById<TextView>(R.id.tvSlotLaterRange).text = epg.laterRange.ifBlank { "PRÓXIMO" }
         root.findViewById<TextView>(R.id.tvSlotLaterTitle).text = epg.laterTitle
-        root.findViewById<ProgressBar>(R.id.pbSlotNow).progress = epg.progress
+        val progressBar = root.findViewById<ProgressBar>(R.id.pbSlotNow)
+        val validInterval = epg.range.isNotBlank() && epg.range != "--:-- - --:--"
+        progressBar.progress = if (validInterval) epg.progress.coerceIn(0, 100) else 0
+        progressBar.visibility = if (validInterval) View.VISIBLE else View.GONE
     }
 
     private fun openCategoryDrawer(rv: RecyclerView) {
@@ -303,21 +399,33 @@ class LiveTvFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        playerView?.player = previewPlayer
-        if (!paused) previewPlayer?.play()
+        if (!isAdded || view == null || !isVisible || previewReleasedForFullscreen) return
+        val player = ensurePreviewPlayer()
+        val channel = currentChannel
+        if (player != null && channel != null && visibleChannels.any { it.id == channel.id }) {
+            player.volume = if (muted) 0f else 1f
+            if (activeChannelId == channel.id && !paused) player.play()
+        }
+        previewReleasedForFullscreen = false
     }
 
     override fun onPause() {
-        previewPlayer?.pause()
-        playerView?.player = null
+        epgDebounceJob?.cancel()
+        epgDebounceJob = null
+        epgRequestToken++
+        releasePreviewPlayer()
         super.onPause()
     }
 
     override fun onDestroyView() {
-        playerView?.player = null
-        previewPlayer?.release()
-        previewPlayer = null
+        epgDebounceJob?.cancel()
+        epgDebounceJob = null
+        epgRequestToken++
+        releasePreviewPlayer()
         playerView = null
+        drawer = null
+        channelsAdapter = null
+        categoriesAdapter = null
         super.onDestroyView()
     }
 
@@ -343,12 +451,15 @@ class LiveTvFragment : Fragment() {
             h.number.text = item.number
             h.name.text = item.name
             h.epg.text = epg?.title ?: "Programação indisponível"
-            h.progress.progress = epg?.progress ?: 0
-            h.pct.text = epg?.let { "${it.progress}%" } ?: "—"
+            val hasInterval = epg != null && epg.range.isNotBlank() && epg.range != "--:-- - --:--"
+            h.progress.progress = if (hasInterval) epg!!.progress.coerceIn(0, 100) else 0
+            h.progress.visibility = if (hasInterval) View.VISIBLE else View.GONE
+            h.pct.text = if (hasInterval) "${epg!!.progress.coerceIn(0, 100)}%" else "—"
             h.itemView.isSelected = selectedId == item.id
             if (item.logoUrl.isNullOrBlank()) { Glide.with(h.logo).clear(h.logo); h.logo.setImageDrawable(null) }
             else Glide.with(h.logo).load(item.logoUrl).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).into(h.logo)
             h.itemView.setOnClickListener { onClick(item) }
+            h.itemView.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus -> if (hasFocus) onFocused(item) }
             h.itemView.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) { onLeft(); true } else false
             }
@@ -399,6 +510,7 @@ class LiveTvFragment : Fragment() {
         }
         override fun getItemCount() = items.size
         companion object {
+        private const val EPG_TTL_MS = 5 * 60 * 1000L
             private fun dpStatic(v: View, n: Int) = (n * v.resources.displayMetrics.density).toInt()
             private fun dpStatic(parent: ViewGroup, n: Int) = (n * parent.resources.displayMetrics.density).toInt()
         }
