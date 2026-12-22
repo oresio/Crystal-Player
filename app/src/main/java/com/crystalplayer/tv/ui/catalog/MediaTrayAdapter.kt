@@ -17,7 +17,8 @@ import com.crystalplayer.tv.xtream.MediaKind
 class MediaTrayAdapter(
     private val onItemFocused: (MediaCatalogItem) -> Unit,
     private val onItemPlay: (MediaCatalogItem) -> Unit,
-    private val epgLookup: (MediaCatalogItem) -> ChannelEpgNowNext? = { null }
+    private val epgLookup: (MediaCatalogItem) -> ChannelEpgNowNext? = { null },
+    private val onVerticalMove: ((View, Int) -> Boolean)? = null
 ) : RecyclerView.Adapter<MediaTrayAdapter.CardVH>() {
     private val items = mutableListOf<MediaCatalogItem>()
 
@@ -86,12 +87,22 @@ class MediaTrayAdapter(
                 if (focused) onItemFocused(item)
             }
             itemView.setOnClickListener { onItemPlay(item) }
+            itemView.setOnKeyListener { view, event ->
+                if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val direction = when (event.keyCode) {
+                    android.view.KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+                    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+                    else -> return@setOnKeyListener false
+                }
+                onVerticalMove?.invoke(view, direction) == true
+            }
         }
 
         fun recycle() {
             itemView.animate().cancel()
             itemView.setOnFocusChangeListener(null)
             itemView.setOnClickListener(null)
+            itemView.setOnKeyListener(null)
             itemView.nextFocusUpId = View.NO_ID
             itemView.nextFocusDownId = View.NO_ID
             itemView.nextFocusLeftId = View.NO_ID
