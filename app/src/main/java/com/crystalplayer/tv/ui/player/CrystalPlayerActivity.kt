@@ -1,0 +1,339 @@
+package com.crystalplayer.tv.ui.player
+
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.crystalplayer.tv.R
+import java.util.Date
+import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.concurrent.TimeUnit
+
+data class LiveChannelItem(
+    val id: String,
+    val number: String,
+    val name: String,
+    val logoUrl: String?,
+    val streamUrl: String,
+    val epgTitle: String,
+    val epgRange: String,
+    val epgProgress: Int
+)
+
+private data class TrackOption(val label: String, val isSelected: Boolean, val onSelect: () -> Unit)
+
+@UnstableApi
+class CrystalPlayerActivity : AppCompatActivity() {
+    private lateinit var player: ExoPlayer
+    private lateinit var playerView: PlayerView
+    private lateinit var hudOverlay: FrameLayout
+    private lateinit var channelDrawer: LinearLayout
+    private lateinit var tracksDrawer: LinearLayout
+    private lateinit var rvChannels: RecyclerView
+    private lateinit var rvTracks: RecyclerView
+    private lateinit var ivClearLogo: ImageView
+    private lateinit var ivArtworkOrChannelLogo: ImageView
+    private lateinit var tvBadgeLive: TextView
+    private lateinit var tvTitle: TextView
+    private lateinit var tvMetaOrEpg: TextView
+    private lateinit var tvClock: TextView
+    private lateinit var tvPosition: TextView
+    private lateinit var tvEndsAt: TextView
+    private lateinit var tvDuration: TextView
+    private lateinit var seekBar: SeekBar
+    private lateinit var vodControlsRow: LinearLayout
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var isLiveTv = false
+    private var channels: List<LiveChannelItem> = emptyList()
+
+    private val hideHudRunnable = Runnable {
+        if (!isChannelDrawerOpen() && !isTracksDrawerOpen()) hudOverlay.visibility = View.GONE
+    }
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            if (!isFinishing && ::player.isInitialized) {
+                updateClockAndProgress()
+                handler.postDelayed(this, 1000L)
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_crystal_player)
+        isLiveTv = intent.getBooleanExtra(EXTRA_IS_LIVE, false)
+        val streamUrl = intent.getStringExtra(EXTRA_STREAM_URL).orEmpty()
+        bindViews()
+        setupPlayer(streamUrl)
+        setupHud(intent.getStringExtra(EXTRA_TITLE).orEmpty(), intent.getStringExtra(EXTRA_META_OR_EPG).orEmpty())
+        setupDrawers()
+        showHud()
+    }
+
+    private fun bindViews() {
+        playerView = findViewById(R.id.playerView)
+        hudOverlay = findViewById(R.id.hudOverlay)
+        channelDrawer = findViewById(R.id.channelDrawer)
+        tracksDrawer = findViewById(R.id.tracksDrawer)
+        rvChannels = findViewById(R.id.rvChannels)
+        rvTracks = findViewById(R.id.rvTracks)
+        ivClearLogo = findViewById(R.id.ivClearLogo)
+        ivArtworkOrChannelLogo = findViewById(R.id.ivArtworkOrChannelLogo)
+        tvBadgeLive = findViewById(R.id.tvBadgeLive)
+        tvTitle = findViewById(R.id.tvTitle)
+        tvMetaOrEpg = findViewById(R.id.tvMetaOrEpg)
+        tvClock = findViewById(R.id.tvClock)
+        tvPosition = findViewById(R.id.tvPosition)
+        tvEndsAt = findViewById(R.id.tvEndsAt)
+        tvDuration = findViewById(R.id.tvDuration)
+        seekBar = findViewById(R.id.seekBar)
+        vodControlsRow = findViewById(R.id.vodControlsRow)
+    }
+
+    private fun setupPlayer(streamUrl: String) {
+        player = ExoPlayer.Builder(this).build()
+        playerView.player = player
+        if (streamUrl.isNotBlank()) {
+            player.setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+
+    private fun setupHud(title: String, metaOrEpg: String) {
+        tvTitle.text = title
+        tvMetaOrEpg.text = metaOrEpg
+        if (isLiveTv) {
+            tvBadgeLive.visibility = View.VISIBLE
+            vodControlsRow.visibility = View.GONE
+            seekBar.isEnabled = false
+            ivArtworkOrChannelLogo.layoutParams = (ivArtworkOrChannelLogo.layoutParams as LinearLayout.LayoutParams).apply {
+                width = dp(132); height = dp(84)
+            }
+        } else {
+            tvBadgeLive.visibility = View.GONE
+            vodControlsRow.visibility = View.VISIBLE
+            seekBar.isEnabled = true
+            ivArtworkOrChannelLogo.layoutParams = (ivArtworkOrChannelLogo.layoutParams as LinearLayout.LayoutParams).apply {
+                width = dp(96); height = dp(136)
+            }
+        }
+
+        findViewById<ImageButton>(R.id.btnPlayPause).setOnClickListener {
+            if (player.isPlaying) player.pause() else player.play()
+            resetHudTimer()
+        }
+        findViewById<ImageButton>(R.id.btnRewind).setOnClickListener {
+            player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); resetHudTimer()
+        }
+        findViewById<ImageButton>(R.id.btnForward).setOnClickListener {
+            val max = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+            player.seekTo((player.currentPosition + 10_000L).coerceAtMost(max)); resetHudTimer()
+        }
+        findViewById<Button>(R.id.btnSubtitles).setOnClickListener { openTracksDrawer(C.TRACK_TYPE_TEXT, "Legendas") }
+        findViewById<Button>(R.id.btnAudio).setOnClickListener { openTracksDrawer(C.TRACK_TYPE_AUDIO, "Áudio") }
+        findViewById<Button>(R.id.btnQuality).setOnClickListener { openTracksDrawer(C.TRACK_TYPE_VIDEO, "Qualidade") }
+
+        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser && player.duration > 0) player.seekTo(player.duration * progress / 1000L)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) { handler.removeCallbacks(hideHudRunnable) }
+            override fun onStopTrackingTouch(sb: SeekBar?) { resetHudTimer() }
+        })
+    }
+
+    private fun setupDrawers() {
+        rvChannels.layoutManager = LinearLayoutManager(this)
+        rvTracks.layoutManager = LinearLayoutManager(this)
+    }
+
+    fun setChannels(items: List<LiveChannelItem>) {
+        channels = items
+        rvChannels.adapter = ChannelAdapter(items) { channel ->
+            isLiveTv = true
+            tvBadgeLive.visibility = View.VISIBLE
+            vodControlsRow.visibility = View.GONE
+            seekBar.isEnabled = false
+            tvTitle.text = channel.name
+            tvMetaOrEpg.text = "${channel.epgTitle} · ${channel.epgRange}"
+            player.setMediaItem(MediaItem.fromUri(Uri.parse(channel.streamUrl)))
+            player.prepare()
+            player.playWhenReady = true
+            closeDrawers()
+            showHud()
+        }
+    }
+
+    private fun openTracksDrawer(trackType: Int, title: String) {
+        findViewById<TextView>(R.id.tvTracksTitle).text = title
+        rvTracks.adapter = TrackAdapter(buildTrackOptions(trackType)) { option ->
+            option.onSelect(); closeDrawers(); showHud()
+        }
+        channelDrawer.visibility = View.GONE
+        tracksDrawer.visibility = View.VISIBLE
+        rvTracks.requestFocus()
+        handler.removeCallbacks(hideHudRunnable)
+    }
+
+    private fun buildTrackOptions(trackType: Int): List<TrackOption> {
+        val result = mutableListOf<TrackOption>()
+        if (trackType == C.TRACK_TYPE_TEXT) {
+            result += TrackOption("Desativar", false) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            }
+        }
+        val tracks: Tracks = player.currentTracks
+        for (group in tracks.groups) {
+            if (group.type != trackType) continue
+            for (i in 0 until group.length) {
+                val format = group.getTrackFormat(i)
+                val label = when (trackType) {
+                    C.TRACK_TYPE_VIDEO -> if (format.height > 0) "${format.height}p" else (format.label ?: "Qualidade")
+                    else -> format.language ?: format.label ?: "Faixa ${i + 1}"
+                }
+                result += TrackOption(label, group.isTrackSelected(i)) {
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(trackType, false)
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i)).build()
+                }
+            }
+        }
+        if (result.isEmpty()) result += TrackOption("Nenhuma faixa disponível", false) {}
+        return result
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (isLiveTv && !isTracksDrawerOpen() && !isChannelDrawerOpen()) {
+                    channelDrawer.visibility = View.VISIBLE
+                    rvChannels.requestFocus()
+                    handler.removeCallbacks(hideHudRunnable)
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (!isChannelDrawerOpen() && !isTracksDrawerOpen() && hudOverlay.visibility != View.VISIBLE) {
+                    showHud(); return true
+                }
+                KeyEvent.KEYCODE_BACK -> {
+                    if (isChannelDrawerOpen() || isTracksDrawerOpen()) { closeDrawers(); showHud(); return true }
+                    if (hudOverlay.visibility == View.VISIBLE) { hudOverlay.visibility = View.GONE; return true }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun isChannelDrawerOpen() = channelDrawer.visibility == View.VISIBLE
+    private fun isTracksDrawerOpen() = tracksDrawer.visibility == View.VISIBLE
+    private fun closeDrawers() { channelDrawer.visibility = View.GONE; tracksDrawer.visibility = View.GONE }
+    private fun showHud() { hudOverlay.visibility = View.VISIBLE; resetHudTimer() }
+    private fun resetHudTimer() {
+        handler.removeCallbacks(hideHudRunnable)
+        handler.postDelayed(hideHudRunnable, 6000L)
+    }
+
+    private fun updateClockAndProgress() {
+        tvClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val pos = player.currentPosition.coerceAtLeast(0L)
+        val dur = player.duration.takeIf { it > 0 } ?: 0L
+        tvPosition.text = formatDuration(pos)
+        tvDuration.text = if (dur > 0) formatDuration(dur) else ""
+        if (dur > 0 && !isLiveTv) {
+            seekBar.progress = ((pos * 1000L) / dur).toInt().coerceIn(0, 1000)
+            val end = Date(System.currentTimeMillis() + (dur - pos).coerceAtLeast(0L))
+            tvEndsAt.text = "Termina às " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(end)
+        } else tvEndsAt.text = ""
+    }
+
+    private fun formatDuration(ms: Long): String {
+        val h = TimeUnit.MILLISECONDS.toHours(ms)
+        val m = TimeUnit.MILLISECONDS.toMinutes(ms) % 60
+        val s = TimeUnit.MILLISECONDS.toSeconds(ms) % 60
+        return if (h > 0) String.format(Locale.getDefault(), "%d:%02d:%02d", h, m, s)
+        else String.format(Locale.getDefault(), "%02d:%02d", m, s)
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    override fun onStart() { super.onStart(); handler.post(tickRunnable) }
+    override fun onStop() {
+        handler.removeCallbacks(tickRunnable); handler.removeCallbacks(hideHudRunnable)
+        player.pause(); super.onStop()
+    }
+    override fun onDestroy() { playerView.player = null; player.release(); super.onDestroy() }
+
+    companion object {
+        const val EXTRA_IS_LIVE = "extra_is_live"
+        const val EXTRA_STREAM_URL = "extra_stream_url"
+        const val EXTRA_TITLE = "extra_title"
+        const val EXTRA_META_OR_EPG = "extra_meta_or_epg"
+    }
+}
+
+private class ChannelAdapter(
+    private val items: List<LiveChannelItem>,
+    private val onClick: (LiveChannelItem) -> Unit
+) : RecyclerView.Adapter<ChannelAdapter.VH>() {
+    class VH(view: View) : RecyclerView.ViewHolder(view) {
+        val num: TextView = view.findViewById(R.id.tvChNum)
+        val name: TextView = view.findViewById(R.id.tvChName)
+        val epg: TextView = view.findViewById(R.id.tvChEpg)
+        val range: TextView = view.findViewById(R.id.tvChRange)
+        val progress: ProgressBar = view.findViewById(R.id.pbChEpg)
+    }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_live_channel_epg, parent, false))
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val item = items[position]
+        holder.num.text = item.number
+        holder.name.text = item.name
+        holder.epg.text = item.epgTitle
+        holder.range.text = item.epgRange
+        holder.progress.progress = item.epgProgress.coerceIn(0, 100)
+        holder.itemView.setOnClickListener { onClick(item) }
+    }
+    override fun getItemCount() = items.size
+}
+
+private class TrackAdapter(
+    private val items: List<TrackOption>,
+    private val onClick: (TrackOption) -> Unit
+) : RecyclerView.Adapter<TrackAdapter.VH>() {
+    class VH(view: View) : RecyclerView.ViewHolder(view) {
+        val label: TextView = view.findViewById(R.id.tvTrackLabel)
+    }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(LayoutInflater.from(parent.context).inflate(R.layout.item_track_option, parent, false))
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val item = items[position]
+        holder.label.text = if (item.isSelected) "✓  ${item.label}" else item.label
+        holder.label.setTextColor(if (item.isSelected) 0xFF38BDF8.toInt() else 0xFFF8FAFC.toInt())
+        holder.itemView.setOnClickListener { onClick(item) }
+    }
+    override fun getItemCount() = items.size
+}
