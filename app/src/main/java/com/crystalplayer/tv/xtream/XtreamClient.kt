@@ -1,6 +1,7 @@
 package com.crystalplayer.tv.xtream
 
 import android.util.AtomicFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -69,6 +70,10 @@ class XtreamClient(
                 atomic.finishWrite(stream)
                 output = null
                 true
+            } catch (cancelled: CancellationException) {
+                output?.let { atomic.failWrite(it) }
+                output = null
+                throw cancelled
             } catch (_: Exception) {
                 output?.let { atomic.failWrite(it) }
                 output = null
@@ -184,6 +189,8 @@ class XtreamClient(
         try {
             if (conn.responseCode !in 200..299) return@withContext null
             JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         } finally {
