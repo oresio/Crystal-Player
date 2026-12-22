@@ -39,7 +39,7 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
                         password = credentials.password
                     )
                 )
-            }
+            },
             watchProgressStore = watchStore
         )
         ViewModelProvider(this, object : ViewModelProvider.Factory {
