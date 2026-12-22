@@ -30,7 +30,11 @@ import com.crystalplayer.tv.home.HomeFragment
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.ui.search.SearchFragment
 import com.crystalplayer.tv.ui.catalog.MoviesFragment
-import com.crystalplayer.tv.ui.catalog.SeriesFragment
+import com.crystalplayer.tv.ui.series.SeriesFragment
+import com.crystalplayer.tv.ui.series.SeriesHeroHost
+import com.crystalplayer.tv.ui.series.SeriesPosterItem
+import com.crystalplayer.tv.ui.home.HeroBannerBinder
+import com.crystalplayer.tv.ui.home.HeroBannerItem
 import com.crystalplayer.tv.ui.settings.SettingsFragment
 import com.crystalplayer.tv.home.HomeRepository
 import com.crystalplayer.tv.home.HomeViewModel
@@ -41,11 +45,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
+class TvShellActivity : AppCompatActivity(), HomeFragment.Host, SeriesHeroHost {
 
     private lateinit var topBar: CrystalTopBarView
     private lateinit var watchStore: WatchProgressStore
     private lateinit var playbackLauncher: PlaybackLauncher
+    private var seriesHeroBinder: HeroBannerBinder? = null
+    private lateinit var seriesHeroHostView: View
     private val liveEpgSource = XtreamLiveEpgSource()
 
     private val homeViewModel: HomeViewModel by lazy {
@@ -91,6 +97,8 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
         )
 
         topBar = findViewById(R.id.crystal_top_bar)
+        seriesHeroHostView = findViewById(R.id.series_hero_host)
+        seriesHeroBinder = HeroBannerBinder(seriesHeroHostView)
         val contentContainer = findViewById<View>(R.id.screen_container)
         contentContainer.setPadding(
             contentContainer.paddingLeft,
@@ -157,6 +165,14 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
     }
 
     private fun showFragment(fragment: Fragment) {
+        val isSeries = fragment is SeriesFragment
+        seriesHeroHostView.visibility = if (isSeries) View.VISIBLE else View.GONE
+        val content = findViewById<View>(R.id.screen_container)
+        (content.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+            params.topMargin = if (isSeries) (336 * resources.displayMetrics.density).toInt() else 0
+            content.layoutParams = params
+        }
+        topBar.bringToFront()
         supportFragmentManager.beginTransaction()
             .replace(R.id.screen_container, fragment)
             .commit()
@@ -201,6 +217,35 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
             putExtra(SeriesDetailsActivity.EXTRA_BACKDROP, item.backdropUrl)
             putExtra(SeriesDetailsActivity.EXTRA_POSTER, item.posterUrl)
         })
+    }
+
+
+    override fun onSeriesHeroItemFocused(item: SeriesPosterItem) {
+        val source = item.source
+        val hero = HeroBannerItem(
+            id = source.id,
+            title = source.title,
+            backdropUrl = source.backdropUrl,
+            clearLogoUrl = null,
+            year = source.year.orEmpty(),
+            genres = "",
+            tmdbRating = source.ratings.takeIf { it.contains("TMDB", true) },
+            imdbRating = source.ratings.takeIf { it.contains("IMDb", true) },
+            scorePercent = source.ratings.takeIf { it.contains("%") },
+            synopsis = source.synopsis,
+            posterUrl = source.posterUrl
+        )
+        seriesHeroBinder?.bind(listOf(hero))
+    }
+
+    override fun onOpenSeriesDetails(item: SeriesPosterItem) {
+        openSeriesDetails(item.source)
+    }
+
+    override fun onDestroy() {
+        seriesHeroBinder?.release()
+        seriesHeroBinder = null
+        super.onDestroy()
     }
 
     override fun provideHomeViewModel(): HomeViewModel = homeViewModel
