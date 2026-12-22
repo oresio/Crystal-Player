@@ -12,4 +12,4 @@ data class XtreamCredentials(val host:String,val username:String,val password:St
  private fun encode(value:String)=URLEncoder.encode(value,StandardCharsets.UTF_8.name())
 }
 enum class MediaKind{LIVE,VOD,SERIES}
-data class MediaCatalogItem(val id:String,val streamId:Int,val kind:MediaKind,val title:String,val overview:String?=null,val year:String?=null,val genres:String?=null,val techBadge:String?=null,val backdropLandscapeUrl:String?=null,val posterPortraitUrl:String?=null,val clearLogoUrl:String?=null,val streamUrl:String)
+data class MediaCatalogItem(val id:String,val streamId:Int,val kind:MediaKind,val title:String,val overview:String?=null,val year:String?=null,val genres:String?=null,val epgChannelId:String?=null,val techBadge:String?=null,val backdropLandscapeUrl:String?=null,val posterPortraitUrl:String?=null,val clearLogoUrl:String?=null,val streamUrl:String)
