@@ -14,7 +14,10 @@ data class HomePosterItem(
     val synopsis: String = "",
     val streamUrl: String? = null,
     val trailerSource: String? = null,
-    val progressPercent: Int? = null
+    val progressPercent: Int? = null,
+    val tmdbId: String? = null,
+    val year: String? = null,
+    val addedTimestampSec: Long = 0L
 )
 
 data class HomeRow(val type: HomeRowType, val title: String, val items: List<HomePosterItem>) {
