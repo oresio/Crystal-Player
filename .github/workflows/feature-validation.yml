@@ -30,12 +30,17 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
       - name: Install Android 35 platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Validate Kotlin and Java compilation for both platform flavors
         run: |
-          ./gradlew --no-daemon --stacktrace \
+          gradle --no-daemon --stacktrace \
             compileFireosDebugKotlin compileFireosDebugJavaWithJavac \
             compileAndroidtvDebugKotlin compileAndroidtvDebugJavaWithJavac \
             compileFireosReleaseKotlin compileFireosReleaseJavaWithJavac \
@@ -43,13 +48,13 @@ jobs:
 
       - name: Validate AAPT2 resources and manifests for both flavors
         run: |
-          ./gradlew --no-daemon --stacktrace \
+          gradle --no-daemon --stacktrace \
             processFireosDebugResources processAndroidtvDebugResources \
             processFireosReleaseResources processAndroidtvReleaseResources
 
       - name: Run R8 shrinking tasks without packaging APKs
         run: |
-          ./gradlew --no-daemon --stacktrace \
+          gradle --no-daemon --stacktrace \
             minifyFireosReleaseWithR8 minifyAndroidtvReleaseWithR8
 
       - name: Assert no APK or AAB was produced
