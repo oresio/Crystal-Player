@@ -15,7 +15,6 @@
         android:contentDescription="@null"
         android:scaleType="centerCrop" />
 
-    <!-- Barra de progresso visível apenas em "Continuar a ver" -->
     <ProgressBar
         android:id="@+id/pb_watch_progress"
         style="?android:attr/progressBarStyleHorizontal"
@@ -24,6 +23,6 @@
         android:layout_gravity="bottom"
         android:max="100"
         android:progressDrawable="@android:drawable/progress_horizontal"
-        android:progressTint="#009DFF"
+        android:progressTint="@color/crystal_accent"
         android:visibility="gone" />
 </FrameLayout>
