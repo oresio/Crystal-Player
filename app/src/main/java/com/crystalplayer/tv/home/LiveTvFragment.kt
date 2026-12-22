@@ -402,7 +402,14 @@ class LiveTvFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        if (!isAdded || view == null || !isVisible || previewReleasedForFullscreen) return
+        if (!isAdded || view == null || !isVisible) return
+        if (previewReleasedForFullscreen) {
+            activeChannelId = null
+            currentChannel = null
+            channelsAdapter?.setSelected(null)
+            previewReleasedForFullscreen = false
+            return
+        }
         val player = ensurePreviewPlayer()
         val channel = currentChannel
         if (player != null && channel != null && visibleChannels.any { it.id == channel.id } && !previewReleasedForFullscreen) {
