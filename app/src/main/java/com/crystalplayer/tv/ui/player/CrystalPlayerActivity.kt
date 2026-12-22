@@ -403,6 +403,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_IS_LIVE = "extra_is_live"
+        const val EXTRA_IS_SERIES = "extra_is_series"
         const val EXTRA_STREAM_URL = "extra_stream_url"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_META_OR_EPG = "extra_meta_or_epg"
