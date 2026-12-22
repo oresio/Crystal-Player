@@ -158,14 +158,17 @@ class CrystalShellActivity : AppCompatActivity() {
         layer.addView(playerView)
         val overlay = layoutInflater.inflate(R.layout.view_crystal_live_overlay, layer, false)
         layer.addView(overlay)
+        val drawer = layoutInflater.inflate(R.layout.view_crystal_live_channel_drawer, layer, false)
+        layer.addView(drawer)
         root.addView(layer)
         liveLayer = layer
         liveController = LivePlaybackController(
-            this, playerView, overlay,
-            onRequestChannelList = {
-                closeLivePlayer()
-                focusedCardView?.requestFocus()
-            },
+            this,
+            playerView,
+            overlay,
+            drawer,
+            drawer.findViewById(R.id.rvLiveChannels),
+            ::epgForItem,
             onExitPlayer = {
                 closeLivePlayer()
                 focusedCardView?.requestFocus()
