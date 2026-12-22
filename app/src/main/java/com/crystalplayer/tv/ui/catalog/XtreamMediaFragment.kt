@@ -56,12 +56,7 @@ abstract class XtreamMediaFragment : Fragment() {
         categoryContainer = view.findViewById(R.id.catalog_categories)
         stateView = view.findViewById(R.id.tv_catalog_state)
         rows?.layoutManager = LinearLayoutManager(requireContext())
-        heroBinder = HeroBannerBinder(
-            root = view.findViewById(R.id.hero_include),
-            autoRotate = false,
-            onWatch = { selected -> heroItems.firstOrNull { it.id == selected.id }?.let(::openItem) },
-            onDetails = { selected -> heroItems.firstOrNull { it.id == selected.id }?.let(::openItem) },
-        )
+        heroBinder = HeroBannerBinder(root = view.findViewById(R.id.hero_include))
         loadCatalog()
     }
 
