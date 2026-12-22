@@ -542,6 +542,20 @@ class CrystalPlayerActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && !isLiveTv && vodOverlay != null) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_MENU -> {
+                    if (vodMenu?.isOpen() == true) vodMenu?.close()
+                    else openVodSettings(vodOverlay!!.findViewById(R.id.btnPlayPause))
+                    return true
+                }
+                KeyEvent.KEYCODE_CAPTIONS -> {
+                    if (vodMenu?.isOpen() == true) vodMenu?.close()
+                    else openVodTracks(vodOverlay!!.findViewById(R.id.btnPlayPause))
+                    return true
+                }
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (isLiveTv && !isTracksDrawerOpen() && !isChannelDrawerOpen()) {
