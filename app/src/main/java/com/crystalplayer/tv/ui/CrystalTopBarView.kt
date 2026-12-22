@@ -6,12 +6,10 @@ import android.graphics.Shader
 import android.os.Build
 import android.util.AttributeSet
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.LinearLayout
+import android.widget.TextView
 import com.crystalplayer.tv.R
 
 class CrystalTopBarView @JvmOverloads constructor(
@@ -21,48 +19,34 @@ class CrystalTopBarView @JvmOverloads constructor(
 
     enum class Tab { INICIO, TV, FILMES, SERIES }
 
-    private val pillContainer: LinearLayout
-    private val navInicio: LinearLayout
-    private val navTv: LinearLayout
-    private val navFilmes: LinearLayout
-    private val navSeries: LinearLayout
+    private val navInicio: TextView
+    private val navTv: TextView
+    private val navFilmes: TextView
+    private val navSeries: TextView
     private val btnSearch: ImageButton
     private val btnProfile: ImageButton
-
-    private var selectedTab: Tab = Tab.INICIO
+    private var selectedTab = Tab.INICIO
     private var onTabSelected: ((Tab) -> Unit)? = null
     private var onSearchClick: (() -> Unit)? = null
     private var onProfileClick: (() -> Unit)? = null
 
     init {
-        LayoutInflater.from(context).inflate(R.layout.view_crystal_top_bar, this, true)
-
-        pillContainer = findViewById(R.id.pill_container)
-        navInicio = findViewById(R.id.nav_inicio)
-        navTv = findViewById(R.id.nav_tv)
-        navFilmes = findViewById(R.id.nav_filmes)
-        navSeries = findViewById(R.id.nav_series)
-        btnSearch = findViewById(R.id.btn_search)
-        btnProfile = findViewById(R.id.btn_profile)
-
+        LayoutInflater.from(context).inflate(R.layout.view_crystal_top_bar_overlay, this, true)
+        navInicio = findViewById(R.id.navInicio)
+        navTv = findViewById(R.id.navTv)
+        navFilmes = findViewById(R.id.navFilmes)
+        navSeries = findViewById(R.id.navSeries)
+        btnSearch = findViewById(R.id.btnBarSearch)
+        btnProfile = findViewById(R.id.btnBarProfile)
         setupTab(navInicio, Tab.INICIO)
         setupTab(navTv, Tab.TV)
         setupTab(navFilmes, Tab.FILMES)
         setupTab(navSeries, Tab.SERIES)
-
         btnSearch.setOnClickListener { onSearchClick?.invoke() }
         btnProfile.setOnClickListener { onProfileClick?.invoke() }
-
-        // Desativa toque de forma explícita em toda a barra
-        isClickable = false
-        isFocusableInTouchMode = false
-        descendantFocusability = FOCUS_AFTER_DESCENDANTS
-
-        applyTranslucentBackdropFallback()
+        elevation = dp(12).toFloat()
+        updateVisualState()
     }
-
-    // Bloqueia eventos táteis; a navegação continua disponível pelo D-Pad.
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean = false
 
     fun bindCallbacks(
         onTabSelected: (Tab) -> Unit,
@@ -79,69 +63,33 @@ class CrystalTopBarView @JvmOverloads constructor(
         updateVisualState()
     }
 
-    /**
-     * Aplica blur apenas numa camada de fundo dedicada (nunca ao texto/ícones),
-     * caso passes um backdropView do ecrã atual. Em API < 31 ou Fire OS sem suporte,
-     * mantém o vidro escuro translúcido do drawable.
-     */
-    fun applyBackdropBlur(backdropTarget: View?, radius: Float = 24f) {
-        if (backdropTarget == null) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            backdropTarget.setRenderEffect(
-                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-            )
+    fun applyBackdropBlur(backdropTarget: View?, radius: Float = 18f) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backdropTarget != null) {
+            backdropTarget.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
         }
     }
 
-    private fun applyTranslucentBackdropFallback() {
-        // Mantém transparência real para encaixar sobre o conteúdo de baixo
-        setBackgroundColor(0x00000000)
-        pillContainer.alpha = 0.96f
-    }
-
-    private fun setupTab(view: LinearLayout, tab: Tab) {
+    private fun setupTab(view: TextView, tab: Tab) {
         view.setOnClickListener {
             setSelectedTab(tab)
             onTabSelected?.invoke(tab)
         }
-        view.setOnFocusChangeListener { v, hasFocus ->
-            v.animate()
-                .scaleX(if (hasFocus) 1.05f else 1.0f)
-                .scaleY(if (hasFocus) 1.05f else 1.0f)
-                .setDuration(120)
-                .start()
-            if (hasFocus) {
-                setSelectedTab(tab)
-            }
+        view.setOnFocusChangeListener { v, focused ->
+            v.animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f).setDuration(120).start()
         }
     }
 
     private fun updateVisualState() {
-        val tabs = listOf(
+        listOf(
             Tab.INICIO to navInicio,
             Tab.TV to navTv,
             Tab.FILMES to navFilmes,
             Tab.SERIES to navSeries
-        )
-        tabs.forEach { (tab, view) ->
-            val active = tab == selectedTab
-            view.setBackgroundResource(
-                if (active) R.drawable.bg_nav_item_active else android.R.color.transparent
-            )
-            setTintRecursive(view, if (active) 0xFFFFFFFF.toInt() else 0xFFDCE8F5.toInt())
+        ).forEach { (tab, view) ->
+            view.isSelected = tab == selectedTab
+            view.setTextColor(if (tab == selectedTab) 0xFFFFFFFF.toInt() else 0xFFE2E8F0.toInt())
         }
     }
 
-    private fun setTintRecursive(group: ViewGroup, color: Int) {
-        for (i in 0 until group.childCount) {
-            val child = group.getChildAt(i)
-            if (child is android.widget.ImageView) {
-                child.setColorFilter(color)
-            } else if (child is android.widget.TextView) {
-                child.setTextColor(color)
-            } else if (child is ViewGroup) {
-                setTintRecursive(child, color)
-            }
-        }
-    }
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
