@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -121,11 +122,13 @@ class CrystalSplashActivity : AppCompatActivity() {
         val channels = client.fetchLiveStreams(credentials)
         val cached = JSONArray()
         channels.chunked(6).forEach { group ->
-            val entries = group.map { channel ->
-                lifecycleScope.async(Dispatchers.IO) {
-                    channel.streamId to client.fetchShortEpg(credentials, channel.streamId, 10)
-                }
-            }.awaitAll()
+            val entries = coroutineScope {
+                group.map { channel ->
+                    async(Dispatchers.IO) {
+                        channel.streamId to client.fetchShortEpg(credentials, channel.streamId, 10)
+                    }
+                }.awaitAll()
+            }
             entries.forEach { (id, listings) ->
                 if (listings.length() > 0) {
                     cached.put(JSONObject().put("stream_id", id).put("epg_listings", listings))
