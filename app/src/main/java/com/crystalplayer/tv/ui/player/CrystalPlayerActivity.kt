@@ -61,6 +61,7 @@ private data class TrackOption(val label: String, val isSelected: Boolean, val o
 class CrystalPlayerActivity : AppCompatActivity() {
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
+    private lateinit var viewLeftAccentBar: View
     private lateinit var hudOverlay: FrameLayout
     private lateinit var channelDrawer: LinearLayout
     private lateinit var tracksDrawer: LinearLayout
@@ -123,6 +124,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
 
     private fun bindViews() {
         playerView = findViewById(R.id.playerView)
+        viewLeftAccentBar = findViewById(R.id.viewLeftAccentBar)
         hudOverlay = findViewById(R.id.hudOverlay)
         channelDrawer = findViewById(R.id.channelDrawer)
         tracksDrawer = findViewById(R.id.tracksDrawer)
@@ -143,6 +145,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
 
     private fun setupPlayer(streamUrl: String) {
         player = ExoPlayer.Builder(this).build()
+        playerView.useController = false
         playerView.player = player
         if (streamUrl.isNotBlank()) {
             player.setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
@@ -182,6 +185,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
         loadCrystalImage(ivClearLogo, intent.getStringExtra(EXTRA_CLEAR_LOGO_URL), hideWhenEmpty = true)
         loadCrystalImage(ivArtworkOrChannelLogo, intent.getStringExtra(EXTRA_ARTWORK_URL))
         if (isLiveTv) {
+            viewLeftAccentBar.visibility = View.GONE
             tvBadgeLive.visibility = View.VISIBLE
             vodControlsRow.visibility = View.GONE
             seekBar.isEnabled = false
@@ -189,6 +193,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
                 width = dp(132); height = dp(84)
             }
         } else {
+            viewLeftAccentBar.visibility = View.VISIBLE
             tvBadgeLive.visibility = View.GONE
             vodControlsRow.visibility = View.VISIBLE
             seekBar.isEnabled = true
