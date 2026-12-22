@@ -32,6 +32,7 @@ class HomeFragment : Fragment() {
     private lateinit var scrollView: NestedScrollView
     private var lastFeedSignature: Int? = null
     private var lastHeroSignature: String? = null
+    private var lastCatalogNotice: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         inflater.inflate(R.layout.fragment_home, container, false)
@@ -67,6 +68,18 @@ class HomeFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect { state ->
+                    val notice = state.errorMessage ?: state.warningMessage
+                    if (!notice.isNullOrBlank() && notice != lastCatalogNotice) {
+                        lastCatalogNotice = notice
+                        AlertDialog.Builder(requireContext())
+                            .setTitle(if (state.isAuthError) "Autenticação Xtream" else if (state.errorMessage != null) "Catálogo" else "Aviso")
+                            .setMessage(notice)
+                            .setNegativeButton("Fechar", null)
+                            .apply { if (state.errorMessage != null) setPositiveButton("Tentar novamente") { _, _ -> viewModel.loadHome() } }
+                            .show()
+                    } else if (notice.isNullOrBlank()) {
+                        lastCatalogNotice = null
+                    }
                     val feed = state.feed
                     val signature = listOf(feed.continueWatching.map { it.id to it.progressPercent },
                         feed.tmdbTopMovies.map { it.id }, feed.tmdbTopSeries.map { it.id },
@@ -123,6 +136,7 @@ class HomeFragment : Fragment() {
         sourceItems = emptyList()
         lastFeedSignature = null
         lastHeroSignature = null
+        lastCatalogNotice = null
         super.onDestroyView()
     }
 }
