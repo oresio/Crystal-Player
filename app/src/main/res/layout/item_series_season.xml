@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tvSeason" android:layout_width="wrap_content"
+    android:layout_height="44dp" android:layout_marginEnd="8dp"
+    android:gravity="center" android:paddingStart="18dp" android:paddingEnd="18dp"
+    android:background="@drawable/bg_crystal_row_focus" android:focusable="true"
+    android:clickable="true" android:textColor="#F8FAFC" android:textStyle="bold" />
