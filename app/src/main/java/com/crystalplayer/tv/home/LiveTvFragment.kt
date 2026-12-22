@@ -131,8 +131,11 @@ class LiveTvFragment : Fragment() {
                 closeCategoryDrawer(rvChannels); true
             } else false
         }
-        categoryBackCallback = object : OnBackPressedCallback(false) {
-            override fun handleOnBackPressed() { closeCategoryDrawer(rvChannels) }
+        categoryBackCallback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (drawer?.visibility == View.VISIBLE) closeCategoryDrawer(rvChannels)
+                else isEnabled = false
+            }
         }.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
         rvCategories.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -269,7 +272,6 @@ class LiveTvFragment : Fragment() {
     }
 
     private fun openCategoryDrawer(rv: RecyclerView) {
-        categoryBackCallback?.setEnabled(true)
         drawer?.visibility = View.VISIBLE
         drawer?.translationX = -dp(250).toFloat()
         drawer?.animate()?.translationX(0f)?.setDuration(180)?.start()
@@ -278,7 +280,6 @@ class LiveTvFragment : Fragment() {
 
     private fun closeCategoryDrawer(rv: RecyclerView) {
         drawer?.animate()?.translationX(-dp(250).toFloat())?.setDuration(150)?.withEndAction {
-            categoryBackCallback?.setEnabled(false)
             drawer?.visibility = View.GONE
             drawer?.translationX = 0f
             rv.requestFocus()
