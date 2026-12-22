@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.content.Intent
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AlertDialog
@@ -90,6 +91,14 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
         )
 
         topBar = findViewById(R.id.crystal_top_bar)
+        val contentContainer = findViewById<View>(R.id.screen_container)
+        contentContainer.setPadding(
+            contentContainer.paddingLeft,
+            0,
+            contentContainer.paddingRight,
+            contentContainer.paddingBottom
+        )
+        topBar.bringToFront()
         topBar.bindCallbacks(
             onTabSelected = { tab ->
                 when (tab) {
