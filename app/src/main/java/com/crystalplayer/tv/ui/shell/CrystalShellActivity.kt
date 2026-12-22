@@ -90,6 +90,13 @@ class CrystalShellActivity : AppCompatActivity() {
                 target.animate().scaleX(if (focused) 1.05f else 1f)
                     .scaleY(if (focused) 1.05f else 1f)
                     .translationZ(if (focused) 10f else 0f).setDuration(120L).start()
+                if (focused) {
+                    activeNavView = target
+                    if (::heroWatch.isInitialized && ::heroDetails.isInitialized) {
+                        heroWatch.nextFocusUpId = target.id
+                        heroDetails.nextFocusUpId = target.id
+                    }
+                }
             }
             view.setOnClickListener {
                 activeNavView = view
