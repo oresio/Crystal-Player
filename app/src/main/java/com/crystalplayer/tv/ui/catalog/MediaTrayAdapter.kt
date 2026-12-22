@@ -58,6 +58,11 @@ class MediaTrayAdapter(
     }
     override fun getItemCount() = items.size
 
+    override fun onViewRecycled(holder: CardVH) {
+        holder.recycle()
+        super.onViewRecycled(holder)
+    }
+
     inner class CardVH(view: View) : RecyclerView.ViewHolder(view) {
         private val image: ImageView = view.findViewById(R.id.ivCardArtwork)
         private val title: TextView = view.findViewById(R.id.tvCardTitle)
@@ -81,6 +86,16 @@ class MediaTrayAdapter(
                 if (focused) onItemFocused(item)
             }
             itemView.setOnClickListener { onItemPlay(item) }
+        }
+
+        fun recycle() {
+            itemView.animate().cancel()
+            itemView.setOnFocusChangeListener(null)
+            itemView.setOnClickListener(null)
+            itemView.nextFocusUpId = View.NO_ID
+            itemView.nextFocusDownId = View.NO_ID
+            itemView.nextFocusLeftId = View.NO_ID
+            itemView.nextFocusRightId = View.NO_ID
         }
 
         fun bindEpg(item: MediaCatalogItem) {
