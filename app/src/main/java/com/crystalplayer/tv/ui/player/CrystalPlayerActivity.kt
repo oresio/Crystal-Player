@@ -19,6 +19,7 @@ import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.TrackSelectionOverride
@@ -31,12 +32,18 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.data.WatchProgressStore
+import com.crystalplayer.tv.data.xtream.XtreamCredentialsStore
+import com.crystalplayer.tv.data.xtream.XtreamLiveEpgSource
+import com.crystalplayer.tv.data.xtream.XtreamLiveResult
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.player.WatchProgressTracker
 import java.util.Date
 import java.util.Locale
 import java.text.SimpleDateFormat
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class LiveChannelItem(
     val id: String,
@@ -78,6 +85,8 @@ class CrystalPlayerActivity : AppCompatActivity() {
     private var contentId: String = ""
     private var resumePositionMs: Long = 0L
     private var progressTracker: WatchProgressTracker? = null
+    private var channelAdapter: ChannelAdapter? = null
+    private val liveEpgSource = XtreamLiveEpgSource()
 
     private val hideHudRunnable = Runnable {
         if (!isChannelDrawerOpen() && !isTracksDrawerOpen()) hudOverlay.visibility = View.GONE
@@ -222,7 +231,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
 
     fun setChannels(items: List<LiveChannelItem>) {
         channels = items
-        rvChannels.adapter = ChannelAdapter(items) { channel ->
+        channelAdapter = ChannelAdapter(items.toMutableList()) { channel ->
             isLiveTv = true
             progressTracker?.stopAndSave()
             progressTracker = null
@@ -237,6 +246,31 @@ class CrystalPlayerActivity : AppCompatActivity() {
             player.playWhenReady = true
             closeDrawers()
             showHud()
+        }
+        rvChannels.adapter = channelAdapter
+    }
+
+    private fun loadEpgForDrawer() {
+        val credentials = XtreamCredentialsStore(applicationContext).load() ?: return
+        val visibleIds = channels.take(12).map { it.id }
+        if (visibleIds.isEmpty()) return
+        lifecycleScope.launch {
+            for (id in visibleIds) {
+                val result = withContext(Dispatchers.IO) {
+                    liveEpgSource.fetchShortEpg(credentials, id)
+                }
+                if (result is XtreamLiveResult.Success) {
+                    val summary = result.data
+                    channels = channels.map { channel ->
+                        if (channel.id == id) channel.copy(
+                            epgTitle = summary.title,
+                            epgRange = summary.range,
+                            epgProgress = summary.progress
+                        ) else channel
+                    }
+                    channelAdapter?.submitItems(channels)
+                }
+            }
         }
     }
 
@@ -285,6 +319,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (isLiveTv && !isTracksDrawerOpen() && !isChannelDrawerOpen()) {
                     channelDrawer.visibility = View.VISIBLE
                     rvChannels.requestFocus()
+                    loadEpgForDrawer()
                     handler.removeCallbacks(hideHudRunnable)
                     return true
                 }
@@ -397,9 +432,13 @@ class CrystalPlayerActivity : AppCompatActivity() {
 }
 
 private class ChannelAdapter(
-    private val items: List<LiveChannelItem>,
+    private var items: List<LiveChannelItem>,
     private val onClick: (LiveChannelItem) -> Unit
 ) : RecyclerView.Adapter<ChannelAdapter.VH>() {
+    fun submitItems(updated: List<LiveChannelItem>) {
+        items = updated.toList()
+        notifyDataSetChanged()
+    }
     class VH(view: View) : RecyclerView.ViewHolder(view) {
         val num: TextView = view.findViewById(R.id.tvChNum)
         val name: TextView = view.findViewById(R.id.tvChName)
