@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/vodOverlayRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+
+    <LinearLayout
+        android:id="@+id/layoutTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_player_scrim_bottom"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="28dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="24dp">
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_player_transport_btn"
+            android:contentDescription="Voltar"
+            android:focusable="true"
+            android:padding="8dp"
+            android:src="@android:drawable/ic_media_previous"
+            app:tint="#FFFFFF" />
+        <ImageView
+            android:id="@+id/ivHeaderLogo"
+            android:layout_width="132dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="12dp"
+            android:contentDescription="@null"
+            android:scaleType="fitStart"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/tvHeaderTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/tvTechBadges"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:textColor="#CBD5E1"
+            android:textSize="12sp" />
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <TextClock
+            android:id="@+id/tvClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format24Hour="HH:mm"
+            android:textColor="#F8FAFC"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/layoutBottomCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginBottom="20dp"
+        android:background="@drawable/bg_player_drawer_glass"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="16dp">
+        <ImageView
+            android:id="@+id/ivArtwork"
+            android:layout_width="96dp"
+            android:layout_height="122dp"
+            android:background="@drawable/bg_poster_focus"
+            android:contentDescription="@null"
+            android:padding="2dp"
+            android:scaleType="centerCrop" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="18dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="bottom" android:orientation="horizontal">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:id="@+id/tvElapsed" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:textColor="#E2E8F0"
+                        android:textSize="13sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvTitle" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                        android:ellipsize="end" android:maxLines="1" android:textColor="#FFFFFF"
+                        android:textSize="20sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvSubtitle" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:ellipsize="end"
+                        android:maxLines="1" android:textColor="#94A3B8" android:textSize="12sp" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:id="@+id/btnRew10" android:layout_width="54dp" android:layout_height="40dp"
+                        android:background="@drawable/bg_player_option_row" android:focusable="true"
+                        android:gravity="center" android:text="↺ 10s" android:textColor="#F8FAFC" android:textSize="12sp" />
+                    <ImageButton android:id="@+id/btnPrev" android:layout_width="40dp" android:layout_height="40dp"
+                        android:layout_marginStart="8dp" android:background="@drawable/bg_player_transport_btn"
+                        android:contentDescription="Anterior" android:focusable="true" android:padding="9dp"
+                        android:src="@android:drawable/ic_media_previous" app:tint="#FFFFFF" />
+                    <ImageButton android:id="@+id/btnPlayPause" android:layout_width="52dp" android:layout_height="52dp"
+                        android:layout_marginStart="8dp" android:background="@drawable/bg_nav_tab_glass"
+                        android:contentDescription="Pausar/Reproduzir" android:focusable="true" android:padding="12dp"
+                        android:src="@android:drawable/ic_media_pause" app:tint="#FFFFFF" />
+                    <ImageButton android:id="@+id/btnNext" android:layout_width="40dp" android:layout_height="40dp"
+                        android:layout_marginStart="8dp" android:background="@drawable/bg_player_transport_btn"
+                        android:contentDescription="Seguinte" android:focusable="true" android:padding="9dp"
+                        android:src="@android:drawable/ic_media_next" app:tint="#FFFFFF" />
+                    <TextView android:id="@+id/btnFwd10" android:layout_width="54dp" android:layout_height="40dp"
+                        android:layout_marginStart="8dp" android:background="@drawable/bg_player_option_row"
+                        android:focusable="true" android:gravity="center" android:text="↻ 10s"
+                        android:textColor="#F8FAFC" android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+            <androidx.media3.ui.DefaultTimeBar
+                android:id="@+id/vodTimeBar"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:layout_marginTop="10dp"
+                app:buffered_color="#5538BDF8"
+                app:played_color="#38BDF8"
+                app:scrubber_color="#38BDF8"
+                app:unplayed_color="#3394A3B8" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/drawerPlayerMenu"
+        android:layout_width="420dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:layout_marginTop="74dp"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="168dp"
+        android:background="@drawable/bg_player_drawer_glass"
+        android:elevation="14dp"
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/tvDrawerTitle" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textColor="#FFFFFF"
+            android:textSize="22sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tvDrawerSubtitle" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="2dp"
+            android:textColor="#94A3B8" android:textSize="13sp" />
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvDrawerItems"
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_marginTop="14dp" android:layout_weight="1"
+            android:clipChildren="false" android:clipToPadding="false" />
+        <LinearLayout android:id="@+id/layoutDrawerConfirmBar" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:orientation="horizontal" android:visibility="gone">
+            <Button android:id="@+id/btnDrawerConfirm" android:layout_width="0dp"
+                android:layout_height="44dp" android:layout_weight="1"
+                android:background="@drawable/bg_nav_tab_glass" android:focusable="true"
+                android:text="Confirmar" android:textAllCaps="false" android:textColor="#FFFFFF"
+                android:textSize="14sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnDrawerCancel" android:layout_width="0dp"
+                android:layout_height="44dp" android:layout_marginStart="12dp"
+                android:layout_weight="1" android:background="@drawable/bg_player_option_row"
+                android:focusable="true" android:text="Voltar" android:textAllCaps="false"
+                android:textColor="#F8FAFC" android:textSize="14sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/tvDrawerHint" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="10dp"
+            android:gravity="end" android:text="▲▼ Navegar  |  OK Selecionar  |  Voltar Fechar"
+            android:textColor="#94A3B8" android:textSize="12sp" android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>
