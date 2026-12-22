@@ -26,7 +26,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/topBar" />
 
-    <FrameLayout
+    <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/shellTrayContainer"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -36,6 +36,8 @@
         android:paddingTop="4dp"
         android:paddingEnd="32dp"
         android:paddingBottom="18dp"
+        android:descendantFocusability="afterDescendants"
+        android:focusable="false"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
