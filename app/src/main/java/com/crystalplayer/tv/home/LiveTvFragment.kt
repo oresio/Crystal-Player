@@ -46,6 +46,7 @@ class LiveTvFragment : Fragment() {
     private var previewPlayer: ExoPlayer? = null
     private var playerView: PlayerView? = null
     private var currentChannel: XtreamLiveChannel? = null
+    private var focusedChannelId: String? = null
     private var activeChannelId: String? = null
     private var lastClickTimestampMs: Long = 0L
     private var allChannels: List<XtreamLiveChannel> = emptyList()
@@ -186,6 +187,7 @@ class LiveTvFragment : Fragment() {
         if (activeChannelId != null && visibleChannels.none { it.id == activeChannelId }) {
             activeChannelId = null
             currentChannel = null
+            focusedChannelId = null
             epgDebounceJob?.cancel()
             epgRequestToken++
             releasePreviewPlayer()
@@ -208,6 +210,7 @@ class LiveTvFragment : Fragment() {
         val isSameActive = activeChannelId == channel.id
         if (!isSameActive) {
             activeChannelId = channel.id
+            previewReleasedForFullscreen = false
             lastClickTimestampMs = now
             selectChannel(channel, root, creds)
             muted = false
@@ -241,7 +244,7 @@ class LiveTvFragment : Fragment() {
         root: View,
         creds: com.crystalplayer.tv.data.xtream.XtreamCredentials
     ) {
-        currentChannel = channel
+        focusedChannelId = channel.id
         loadImage(root.findViewById(R.id.ivEpgChannelLogo), channel.logoUrl)
         root.findViewById<TextView>(R.id.tvEpgChannelName).text = channel.name
         val cached = LiveChannelsSession.epgFor(channel.id)
@@ -250,7 +253,7 @@ class LiveTvFragment : Fragment() {
         val token = ++epgRequestToken
         epgDebounceJob = viewLifecycleOwner.lifecycleScope.launch {
             delay(400L)
-            if (currentChannel?.id != channel.id || token != epgRequestToken) return@launch
+            if (focusedChannelId != channel.id || token != epgRequestToken) return@launch
             loadEpgForChannel(channel, root, creds, token)
         }
     }
@@ -297,7 +300,7 @@ class LiveTvFragment : Fragment() {
     ) {
         val cached = LiveChannelsSession.epgFor(channel.id)
         if (cached != null && System.currentTimeMillis() - cached.fetchedAtMs < EPG_TTL_MS) {
-            if (currentChannel?.id == channel.id && token == epgRequestToken) bindEpg(cached, root)
+            if (focusedChannelId == channel.id && token == epgRequestToken) bindEpg(cached, root)
             return
         }
         if (!epgLoading.add(channel.id)) return
@@ -306,9 +309,9 @@ class LiveTvFragment : Fragment() {
             if (result is XtreamLiveResult.Success) {
                 LiveChannelsSession.updateEpg(channel.id, result.data)
                 epgLoaded.add(channel.id)
-                if (currentChannel?.id == channel.id && token == epgRequestToken) bindEpg(result.data, root)
+                if (focusedChannelId == channel.id && token == epgRequestToken) bindEpg(result.data, root)
                 channelsAdapter?.notifyDataSetChanged()
-            } else if (currentChannel?.id == channel.id && token == epgRequestToken) {
+            } else if (focusedChannelId == channel.id && token == epgRequestToken) {
                 showNeutralEpg(root)
             }
         } finally {
@@ -354,7 +357,7 @@ class LiveTvFragment : Fragment() {
                 if (result is XtreamLiveResult.Success) { epgLoaded.add(channel.id); LiveChannelsSession.updateEpg(channel.id, result.data) }
             }
             channelsAdapter?.notifyDataSetChanged()
-            currentChannel?.let { selected -> LiveChannelsSession.epgFor(selected.id)?.let { summary -> view?.let { bindEpg(summary, it) } } }
+            focusedChannelId?.let { focused -> LiveChannelsSession.epgFor(focused)?.let { summary -> view?.let { bindEpg(summary, it) } } }
         }
     }
 
@@ -402,11 +405,12 @@ class LiveTvFragment : Fragment() {
         if (!isAdded || view == null || !isVisible || previewReleasedForFullscreen) return
         val player = ensurePreviewPlayer()
         val channel = currentChannel
-        if (player != null && channel != null && visibleChannels.any { it.id == channel.id }) {
+        if (player != null && channel != null && visibleChannels.any { it.id == channel.id } && !previewReleasedForFullscreen) {
             player.volume = if (muted) 0f else 1f
-            if (activeChannelId == channel.id && !paused) player.play()
+            player.setMediaItem(MediaItem.fromUri(channel.streamUrl))
+            player.prepare()
+            player.playWhenReady = !paused && activeChannelId == channel.id
         }
-        previewReleasedForFullscreen = false
     }
 
     override fun onPause() {
@@ -429,7 +433,11 @@ class LiveTvFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private class LiveChannelAdapter(private val onClick: (XtreamLiveChannel) -> Unit, private val onLeft: () -> Unit) :
+    private class LiveChannelAdapter(
+        private val onClick: (XtreamLiveChannel) -> Unit,
+        private val onLeft: () -> Unit,
+        private val onFocused: (XtreamLiveChannel) -> Unit
+    ) :
         RecyclerView.Adapter<LiveChannelAdapter.Holder>() {
         private var items: List<XtreamLiveChannel> = emptyList()
         private var selectedId: String? = null
