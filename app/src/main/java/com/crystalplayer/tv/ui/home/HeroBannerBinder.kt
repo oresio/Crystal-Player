@@ -25,7 +25,8 @@ data class HeroBannerItem(
     val tmdbRating: String?,
     val imdbRating: String?,
     val scorePercent: String?,
-    val synopsis: String
+    val synopsis: String,
+    val trailerSource: String? = null
 )
 
 class HeroBannerBinder(
@@ -33,7 +34,8 @@ class HeroBannerBinder(
     private val onWatch: (HeroBannerItem) -> Unit,
     private val onDetails: (HeroBannerItem) -> Unit,
     private val onTrailerClick: (HeroBannerItem) -> Unit,
-    private val onPageSelected: (Int) -> Unit = {}
+    private val onPageSelected: (Int) -> Unit = {},
+    private val autoRotate: Boolean = false
 ) {
     private var items: List<HeroBannerItem> = emptyList()
     private var currentIndex = 0
@@ -51,7 +53,7 @@ class HeroBannerBinder(
         handler.removeCallbacks(rotate)
         if (items.isEmpty()) return
         showIndex(startIndex.coerceIn(0, items.lastIndex))
-        if (items.size > 1) handler.postDelayed(rotate, ROTATION_MS)
+        if (autoRotate && items.size > 1) handler.postDelayed(rotate, ROTATION_MS)
         root.setOnKeyListener { _, keyCode, event ->
             if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
             when (keyCode) {
@@ -90,7 +92,12 @@ class HeroBannerBinder(
         text(R.id.tvHeroSynopsis, item.synopsis)
         root.findViewById<Button>(R.id.btnHeroWatch).setOnClickListener { onWatch(item) }
         root.findViewById<Button>(R.id.btnHeroDetails).setOnClickListener { onDetails(item) }
-        root.findViewById<View>(R.id.trailerCard).setOnClickListener { onTrailerClick(item) }
+        root.findViewById<View>(R.id.trailerCard).apply {
+            val available = !item.trailerSource.isNullOrBlank()
+            visibility = if (available) View.VISIBLE else View.GONE
+            isEnabled = available
+            setOnClickListener(if (available) View.OnClickListener { onTrailerClick(item) } else null)
+        }
         root.findViewById<ImageButton>(R.id.btnTrailerMute).apply {
             setImageResource(if (muted) android.R.drawable.ic_lock_silent_mode else android.R.drawable.ic_lock_silent_mode_off)
             setOnClickListener {
