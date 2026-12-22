@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.data.xtream.XtreamCredentials
 import com.crystalplayer.tv.data.xtream.XtreamCredentialsStore
+import com.crystalplayer.tv.data.xtream.LiveChannelsSession
 import com.crystalplayer.tv.ui.TvShellActivity
 
 class XtreamSetupActivity : AppCompatActivity() {
@@ -63,6 +64,7 @@ class XtreamSetupActivity : AppCompatActivity() {
                     return@validateXtream
                 }
 
+                LiveChannelsSession.clear()
                 store.save(XtreamCredentials(server, user, pass))
                 startActivity(Intent(this, TvShellActivity::class.java))
                 finish()
