@@ -151,7 +151,8 @@ class CrystalShellActivity : AppCompatActivity() {
             },
             onItemPlay = ::onItemPlay,
             epgLookup = ::epgForItem,
-            onRetry = ::loadXtreamCatalog
+            onRetry = ::loadXtreamCatalog,
+            onBoundaryFocus = ::onSectionBoundaryFocus
         )
         trayRecycler.setRecycledViewPool(sharedPool)
         trayRecycler.adapter = sectionsAdapter
@@ -296,6 +297,30 @@ class CrystalShellActivity : AppCompatActivity() {
         heroDetails.nextFocusLeftId = heroWatch.id
         heroWatch.nextFocusDownId = trayRecycler.id
         heroDetails.nextFocusDownId = trayRecycler.id
+        listOf(heroWatch, heroDetails).forEach { button ->
+            button.setOnKeyListener { _, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    sectionsAdapter.focusFirstAvailableItem()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+    }
+
+    private fun onSectionBoundaryFocus(direction: Int) {
+        val targetId = when {
+            direction == View.FOCUS_UP && activeTab == ShellTab.HOME -> null
+            direction == View.FOCUS_DOWN && activeTab == ShellTab.HOME -> null
+            direction == View.FOCUS_UP -> navViewId(lastFocusedTab)
+            else -> navViewId(activeTab)
+        }
+        if (targetId == null) {
+            heroWatch.requestFocus()
+        } else {
+            findViewById<View>(targetId).requestFocus()
+        }
     }
 
     private fun navViewId(tab: ShellTab): Int = when (tab) {
