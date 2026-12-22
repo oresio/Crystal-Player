@@ -24,4 +24,7 @@
     <string name="xtream_epg_fallback">XMLTV indisponível. A consultar EPG por canal...</string>
     <string name="xtream_save_failed">Não foi possível guardar as credenciais: %1$s</string>
     <string name="xtream_connection_failed">Falha na ligação Xtream: %1$s</string>
+    <string name="card_epg_live">AO VIVO · %1$s</string>
+    <string name="hero_epg_current">A decorrer: %1$s</string>
+    <string name="hero_epg_next">A seguir: %1$s</string>
 </resources>
