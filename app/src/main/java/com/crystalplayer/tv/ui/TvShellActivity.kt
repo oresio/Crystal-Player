@@ -28,6 +28,7 @@ import com.crystalplayer.tv.home.LiveTvFragment
 import com.crystalplayer.tv.home.HomeFragment
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.ui.search.SearchFragment
+import com.crystalplayer.tv.ui.settings.SettingsFragment
 import com.crystalplayer.tv.home.HomeRepository
 import com.crystalplayer.tv.home.HomeViewModel
 import com.crystalplayer.tv.ui.player.CrystalPlayerActivity
@@ -97,7 +98,7 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
                 }
             },
             onSearchClick = { showFragment(SearchFragment()) },
-            onProfileClick = { /* TODO: abrir perfil / credenciais Xtream */ }
+            onProfileClick = { showFragment(SettingsFragment()) }
         )
 
         if (savedInstanceState == null) {
