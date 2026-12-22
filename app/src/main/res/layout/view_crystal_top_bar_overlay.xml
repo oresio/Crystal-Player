@@ -4,7 +4,7 @@
     android:id="@+id/crystalTopBarRoot"
     android:layout_width="match_parent"
     android:layout_height="72dp"
-    android:background="@drawable/bg_crystal_topbar_overlay"
+    android:background="@android:color/transparent"
     android:clipChildren="false"
     android:clipToPadding="false"
     android:elevation="12dp"
