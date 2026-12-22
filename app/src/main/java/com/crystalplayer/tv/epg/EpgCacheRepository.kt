@@ -17,7 +17,9 @@ class EpgCacheRepository(private val cacheDir: File) {
     suspend fun loadFromCache(nowMs: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
         val xml = File(cacheDir, "xtream_epg.xml")
         val fallback = File(cacheDir, "xtream_short_epg.json")
-        val parsed = when {
+        pruneExpiredCache(xmlFile, shortJsonFile, nowMs)
+        val xmlParsed = if (xmlFile.isFile && xmlFile.length() > 0L) runCatching { parseXmlTv(xmlFile) }.getOrDefault(emptyMap()) else emptyMap()
+        val parsed = (if (xmlParsed.isNotEmpty()) xmlParsed else if (shortJsonFile.isFile && shortJsonFile.length() > 0L) parseShortEpgJson(shortJsonFile) else emptyMap()).mapValues
             xml.isFile && xml.length() > 0L -> runCatching { parseXmlTv(xml) }.getOrElse {
                 if (fallback.isFile && fallback.length() > 0L) parseShortEpgJson(fallback) else emptyMap()
             }
@@ -35,6 +37,13 @@ class EpgCacheRepository(private val cacheDir: File) {
         val next = if (currentIndex >= 0) entries.drop(currentIndex + 1).firstOrNull()
             else entries.firstOrNull { it.startEpochMs > nowMs }
         return ChannelEpgNowNext(current, next)
+    }
+
+    private fun pruneExpiredCache(xml: File, fallback: File, nowMs: Long) {
+        val maxAge = 24L * 60L * 60L * 1000L
+        listOf(xml, fallback, File(cacheDir, "xtream_epg.xml.part"), File(cacheDir, "xtream_short_epg.json.part"))
+            .filter { it.exists() && nowMs - it.lastModified() > maxAge }
+            .forEach { it.delete() }
     }
 
     private fun parseXmlTv(file: File): Map<String, List<EpgProgramme>> {
@@ -105,10 +114,11 @@ class EpgCacheRepository(private val cacheDir: File) {
             val array = runCatching { JSONArray(text) }.getOrNull() ?: return emptyMap()
             for (i in 0 until array.length()) {
                 val channel = array.optJSONObject(i) ?: continue
-                val key = channel.optString("epg_channel_id").takeIf { it.isNotBlank() }
-                    ?: channel.optString("stream_id").takeIf { it.isNotBlank() }
-                    ?: continue
-                addListings(result, key, channel.optJSONArray("epg_listings") ?: JSONArray())
+                val streamId = channel.optString("stream_id").takeIf { it.isNotBlank() }
+                val epgId = channel.optString("epg_channel_id").takeIf { it.isNotBlank() && it != "null" }
+                val listings = channel.optJSONArray("epg_listings") ?: JSONArray()
+                if (epgId != null) addListings(result, epgId, listings)
+                if (streamId != null && streamId != epgId) addListings(result, streamId, listings)
             }
         }
         return result.mapValues { (_, values) -> values.sortedBy { it.startEpochMs } }
