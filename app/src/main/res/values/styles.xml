@@ -12,12 +12,12 @@
 
     <style name="Theme.CrystalPlayer.Tv" parent="Theme.Leanback" />
 
-    <style name="Crystal.Card">
+    <style name="CrystalCard">
         <item name="android:background">@color/crystal_surface</item>
         <item name="android:padding">32dp</item>
     </style>
 
-    <style name="Crystal.Button.Primary">
+    <style name="CrystalButtonPrimary">
         <item name="android:background">@drawable/bg_crystal_button</item>
         <item name="android:textColor">@color/crystal_bg_void</item>
         <item name="android:textAllCaps">false</item>
