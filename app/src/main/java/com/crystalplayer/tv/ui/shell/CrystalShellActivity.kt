@@ -185,9 +185,16 @@ class CrystalShellActivity : AppCompatActivity() {
             }
             catalogStatus.text = "A carregar LIVE, Filmes e Séries..."
             catalogStatus.visibility = View.VISIBLE
-            val authenticated = runCatching { xtreamClient.authenticate(creds) }.getOrDefault(false)
-            if (!authenticated) {
-                catalogStatus.text = "Autenticação Xtream falhou. Confirma servidor, utilizador e palavra-passe."
+            val authResult = runCatching { xtreamClient.authenticate(creds) }
+            if (authResult.isFailure) {
+                val error = authResult.exceptionOrNull()
+                catalogStatus.text = error?.message?.takeIf { it.isNotBlank() }
+                    ?: "Não foi possível contactar o servidor Xtream."
+                catalogStatus.visibility = View.VISIBLE
+                return@launch
+            }
+            if (authResult.getOrDefault(false).not()) {
+                catalogStatus.text = "Autenticação recusada pelo servidor. Confirma servidor, utilizador e palavra-passe."
                 catalogStatus.visibility = View.VISIBLE
                 return@launch
             }
@@ -208,12 +215,17 @@ class CrystalShellActivity : AppCompatActivity() {
             renderCatalogSection()
             if (focusedItem == null) allCatalogItems.firstOrNull()?.let(::bindHeroFromItem)
 
-            val errors = listOf(bundle.live, bundle.vod, bundle.series)
-                .filterIsInstance<CatalogLoadState.Error>()
+            val errors = listOf(
+                "LIVE" to bundle.live,
+                "Filmes" to bundle.vod,
+                "Séries" to bundle.series
+            ).mapNotNull { (label, state) ->
+                (state as? CatalogLoadState.Error)?.let { "$label: ${it.message}" }
+            }
             val empties = listOf(bundle.live, bundle.vod, bundle.series)
                 .filterIsInstance<CatalogLoadState.Empty>()
             if (errors.isNotEmpty()) {
-                catalogStatus.text = errors.joinToString("  •  ") { it.message } +
+                catalogStatus.text = errors.joinToString("  •  ") +
                     if (allCatalogItems.isNotEmpty()) "  ·  Os conteúdos anteriormente carregados foram mantidos." else ""
                 catalogStatus.visibility = View.VISIBLE
             } else if (allCatalogItems.isEmpty() && empties.size == 3) {
