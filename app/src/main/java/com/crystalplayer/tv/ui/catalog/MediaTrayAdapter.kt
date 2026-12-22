@@ -87,9 +87,9 @@ class MediaTrayAdapter(
                 if (focused) onItemFocused(item)
             }
             itemView.setOnClickListener { onItemPlay(item) }
-            itemView.setOnKeyListener { view, event ->
+            itemView.setOnKeyListener { view, keyCode, event ->
                 if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-                val direction = when (event.keyCode) {
+                val direction = when (keyCode) {
                     android.view.KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
                     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
                     else -> return@setOnKeyListener false
