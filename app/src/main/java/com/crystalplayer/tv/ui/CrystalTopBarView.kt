@@ -1,9 +1,6 @@
 package com.crystalplayer.tv.ui
 
 import android.content.Context
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
@@ -23,7 +20,7 @@ class CrystalTopBarView @JvmOverloads constructor(
     private val navTv: TextView
     private val navFilmes: TextView
     private val navSeries: TextView
-    private val btnSearch: ImageButton
+    private val navSearch: TextView
     private val btnProfile: ImageButton
     private var selectedTab = Tab.INICIO
     private var onTabSelected: ((Tab) -> Unit)? = null
@@ -36,13 +33,17 @@ class CrystalTopBarView @JvmOverloads constructor(
         navTv = findViewById(R.id.navTv)
         navFilmes = findViewById(R.id.navFilmes)
         navSeries = findViewById(R.id.navSeries)
-        btnSearch = findViewById(R.id.btnBarSearch)
+        navSearch = findViewById(R.id.navSearch)
         btnProfile = findViewById(R.id.btnBarProfile)
         setupTab(navInicio, Tab.INICIO)
         setupTab(navTv, Tab.TV)
         setupTab(navFilmes, Tab.FILMES)
         setupTab(navSeries, Tab.SERIES)
-        btnSearch.setOnClickListener { onSearchClick?.invoke() }
+        navSearch.setOnClickListener { onSearchClick?.invoke() }
+        navSearch.setOnFocusChangeListener { v, focused ->
+            v.animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f).setDuration(120).start()
+            v.setTextColor(if (focused) 0xFF060A12.toInt() else 0xFFE2E8F0.toInt())
+        }
         btnProfile.setOnClickListener { onProfileClick?.invoke() }
         elevation = dp(12).toFloat()
         updateVisualState()
@@ -63,12 +64,6 @@ class CrystalTopBarView @JvmOverloads constructor(
         updateVisualState()
     }
 
-    fun applyBackdropBlur(backdropTarget: View?, radius: Float = 18f) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backdropTarget != null) {
-            backdropTarget.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
-        }
-    }
-
     private fun setupTab(view: TextView, tab: Tab) {
         view.setOnClickListener {
             setSelectedTab(tab)
@@ -76,6 +71,7 @@ class CrystalTopBarView @JvmOverloads constructor(
         }
         view.setOnFocusChangeListener { v, focused ->
             v.animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f).setDuration(120).start()
+            v.setTextColor(if (focused || v.isSelected) 0xFF060A12.toInt() else 0xFFE2E8F0.toInt())
         }
     }
 
@@ -87,7 +83,7 @@ class CrystalTopBarView @JvmOverloads constructor(
             Tab.SERIES to navSeries
         ).forEach { (tab, view) ->
             view.isSelected = tab == selectedTab
-            view.setTextColor(if (tab == selectedTab) 0xFFFFFFFF.toInt() else 0xFFE2E8F0.toInt())
+            view.setTextColor(if (view.hasFocus() || tab == selectedTab) 0xFF060A12.toInt() else 0xFFE2E8F0.toInt())
         }
     }
 
