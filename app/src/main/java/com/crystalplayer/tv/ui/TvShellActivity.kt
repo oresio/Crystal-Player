@@ -28,6 +28,8 @@ import com.crystalplayer.tv.home.LiveTvFragment
 import com.crystalplayer.tv.home.HomeFragment
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.ui.search.SearchFragment
+import com.crystalplayer.tv.ui.catalog.MoviesFragment
+import com.crystalplayer.tv.ui.catalog.SeriesFragment
 import com.crystalplayer.tv.ui.settings.SettingsFragment
 import com.crystalplayer.tv.home.HomeRepository
 import com.crystalplayer.tv.home.HomeViewModel
@@ -93,8 +95,8 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
                 when (tab) {
                     CrystalTopBarView.Tab.INICIO -> showFragment(HomeFragment())
                     CrystalTopBarView.Tab.TV -> showFragment(LiveTvFragment())
-                    CrystalTopBarView.Tab.FILMES -> Unit
-                    CrystalTopBarView.Tab.SERIES -> Unit
+                    CrystalTopBarView.Tab.FILMES -> showFragment(MoviesFragment())
+                    CrystalTopBarView.Tab.SERIES -> showFragment(SeriesFragment())
                 }
             },
             onSearchClick = { showFragment(SearchFragment()) },
