@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#060A12" android:orientation="horizontal"
+    android:paddingHorizontal="28dp" android:paddingTop="12dp" android:paddingBottom="18dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="0.46" android:orientation="vertical" android:paddingEnd="18dp">
+        <LinearLayout android:id="@+id/cardAccountSummary" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:background="@drawable/bg_tv_panel_card"
+            android:gravity="center_vertical" android:orientation="horizontal" android:padding="16dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/tvAccountUser" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:textColor="#FFFFFF"
+                    android:textSize="22sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvAccountMeta" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                    android:ellipsize="end" android:maxLines="1" android:textColor="#94A3B8" android:textSize="13sp" />
+            </LinearLayout>
+            <Button android:id="@+id/btnSwitchAccount" android:layout_width="wrap_content"
+                android:layout_height="40dp" android:background="@drawable/bg_btn_secondary_pill"
+                android:focusable="true" android:paddingHorizontal="16dp" android:text="Trocar Conta"
+                android:textAllCaps="false" android:textColor="#F8FAFC" android:textSize="13sp" />
+        </LinearLayout>
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvSettingsCategories"
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_marginTop="14dp" android:layout_weight="1"
+            android:clipChildren="false" android:clipToPadding="false" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="0.54" android:background="@drawable/bg_tv_panel_card"
+        android:orientation="vertical" android:padding="22dp">
+        <TextView android:id="@+id/tvDetailTitle" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textColor="#FFFFFF"
+            android:textSize="22sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tvDetailSubtitle" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:textColor="#94A3B8" android:textSize="14sp" />
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvSettingsOptions"
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_marginTop="18dp" android:layout_weight="1"
+            android:clipChildren="false" android:clipToPadding="false" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="10dp" android:gravity="end"
+            android:text="▲▼ Navegar  |  [OK] Selecionar  |  [Voltar] Sair"
+            android:textColor="#94A3B8" android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>
