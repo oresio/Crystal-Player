@@ -51,6 +51,8 @@ class LiveTvFragment : Fragment() {
     private var muted = true
     private var paused = false
     private var favorite = false
+    private val epgLoading = mutableSetOf<String>()
+    private val epgLoaded = mutableSetOf<String>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.fragment_live_tv, container, false)
@@ -75,6 +77,12 @@ class LiveTvFragment : Fragment() {
             onRight = { closeCategoryDrawer(rvChannels) }
         )
         rvChannels.adapter = channelsAdapter
+        rvChannels.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val last = (recyclerView.layoutManager as? LinearLayoutManager)?.findLastVisibleItemPosition() ?: return
+                if (last >= visibleChannels.size - 4) loadEpgBatch(visibleChannels, last, creds)
+            }
+        })
         rvCategories.adapter = categoriesAdapter
         playerView = view.findViewById(R.id.previewPlayerView)
         previewPlayer = ExoPlayer.Builder(requireContext()).build().also {
@@ -157,6 +165,7 @@ class LiveTvFragment : Fragment() {
             categoriesAdapter?.submit(listOf(XtreamLiveCategory(ALL_ID, "Todos")) + categories, ALL_ID)
             applyCategory(null, view)
             allChannels.firstOrNull()?.let { selectChannel(it, view, creds) }
+            loadEpgBatch(allChannels, 0, creds)
         }
     }
 
@@ -210,6 +219,20 @@ class LiveTvFragment : Fragment() {
                 root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = "Sem informação EPG"
                 root.findViewById<TextView>(R.id.tvSlotNowTitle).text = "Sem dados"
             }
+        }
+    }
+
+    private fun loadEpgBatch(list: List<XtreamLiveChannel>, start: Int, creds: com.crystalplayer.tv.data.xtream.XtreamCredentials) {
+        val batch = list.drop(start.coerceAtLeast(0)).take(8).filter { channel -> channel.id !in epgLoaded && epgLoading.add(channel.id) }
+        if (batch.isEmpty()) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            for (channel in batch) {
+                val result = withContext(Dispatchers.IO) { source.fetchShortEpg(creds, channel.id) }
+                epgLoading.remove(channel.id)
+                if (result is XtreamLiveResult.Success) { epgLoaded.add(channel.id); LiveChannelsSession.updateEpg(channel.id, result.data) }
+            }
+            channelsAdapter?.notifyDataSetChanged()
+            currentChannel?.let { selected -> LiveChannelsSession.epgFor(selected.id)?.let { summary -> view?.let { bindEpg(summary, it) } } }
         }
     }
 
