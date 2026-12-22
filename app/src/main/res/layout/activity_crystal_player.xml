@@ -8,8 +8,10 @@
         android:id="@+id/playerView" android:layout_width="match_parent" android:layout_height="match_parent"
         app:use_controller="false" app:resize_mode="fit" />
 
-    <View android:layout_width="5dp" android:layout_height="match_parent"
-        android:layout_gravity="start" android:background="#38BDF8" />
+    <!-- Faixa ciano lateral da identidade Crystal Player (apenas VOD / gaveta) -->
+    <View android:id="@+id/viewLeftAccentBar" android:layout_width="5dp"
+        android:layout_height="match_parent" android:layout_gravity="start"
+        android:background="#38BDF8" />
 
     <FrameLayout android:id="@+id/hudOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
