@@ -1,38 +1,187 @@
 package com.crystalplayer.tv.xtream
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-class XtreamClient(private val connectTimeoutMs:Int=8000,private val readTimeoutMs:Int=12000){
- suspend fun fetchLiveStreams(c:XtreamCredentials)=fetchArray(c.playerApiUrl("get_live_streams")).mapNotNull{o->
-  val id=o.optInt("stream_id",-1);if(id<=0)return@mapNotNull null
-  MediaCatalogItem("live_"+id,id,MediaKind.LIVE,o.optString("name").ifBlank{"Canal "+id},genres=o.optString("category_name").takeIf{it.isNotBlank()},techBadge="AO VIVO",backdropLandscapeUrl=pickLandscapeBackdrop(o),posterPortraitUrl=cleanUrl(o.optString("stream_icon")),streamUrl=streamUrl(c,"live",id.toString(),"ts"))
- }
- suspend fun fetchVodStreams(c:XtreamCredentials)=fetchArray(c.playerApiUrl("get_vod_streams")).mapNotNull{o->
-  val id=o.optInt("stream_id",-1);if(id<=0)return@mapNotNull null
-  val ext=o.optString("container_extension").ifBlank{"mp4"}.filter{it.isLetterOrDigit()}.ifBlank{"mp4"}
-  MediaCatalogItem("vod_"+id,id,MediaKind.VOD,o.optString("name").ifBlank{"Filme "+id},year=o.optString("year").takeIf{it.isNotBlank()},genres=o.optString("genre").takeIf{it.isNotBlank()},techBadge=ext.uppercase(),backdropLandscapeUrl=pickLandscapeBackdrop(o),posterPortraitUrl=cleanUrl(o.optString("stream_icon")),streamUrl=streamUrl(c,"movie",id.toString(),ext))
- }
- suspend fun fetchSeries(c:XtreamCredentials)=fetchArray(c.playerApiUrl("get_series")).mapNotNull{o->
-  val id=o.optInt("series_id",-1);if(id<=0)return@mapNotNull null
-  MediaCatalogItem("series_"+id,id,MediaKind.SERIES,o.optString("name").ifBlank{"Série "+id},overview=o.optString("plot").takeIf{it.isNotBlank()},year=o.optString("releaseDate").take(4).takeIf{it.length==4},genres=o.optString("genre").takeIf{it.isNotBlank()},backdropLandscapeUrl=pickLandscapeBackdrop(o),posterPortraitUrl=cleanUrl(o.optString("cover")),streamUrl="")
- }
- private fun streamUrl(c:XtreamCredentials,type:String,id:String,ext:String)=c.baseUrl()+"/"+type+"/"+c.streamPathSegment(c.username)+"/"+c.streamPathSegment(c.password)+"/"+id+"."+ext
- private fun pickLandscapeBackdrop(o:JSONObject):String?{
-  for(v in listOf(o.opt("backdrop_path"),o.opt("backdrop"))){
-   val list=when(v){is JSONArray->(0 until v.length()).map{v.optString(it)};is String->{val s=v.trim();if(s.startsWith("["))runCatching{JSONArray(s)}.getOrNull()?.let{a->(0 until a.length()).map{a.optString(it)}}.orEmpty() else listOf(s)};else->emptyList()}
-   list.firstNotNullOfOrNull(::cleanUrl)?.let{return it}
-  };return null
- }
- private fun cleanUrl(raw:String?):String?{
-  val s=raw?.trim()?.takeIf{it.isNotEmpty()&&it!="[]"&&it!="null"&&!it.startsWith("data:")}?:return null
-  val l=s.lowercase();if(l.contains("poster")||l.contains("portrait")||l.contains("cover_vertical"))return null
-  return runCatching{URL(s)}.getOrNull()?.let{u->s.takeIf{u.protocol=="http"||u.protocol=="https"}}
- }
- private suspend fun fetchArray(url:String):List<JSONObject> = withContext(Dispatchers.IO){
-  val conn=(URL(url).openConnection() as HttpURLConnection).apply{connectTimeout=connectTimeoutMs;readTimeout=readTimeoutMs;requestMethod="GET";setRequestProperty("User-Agent","CrystalPlayer-TV/1.0");setRequestProperty("Accept","application/json")}
-  try{if(conn.responseCode !in 200..299)return@withContext emptyList();val a=JSONArray(conn.inputStream.bufferedReader().use{it.readText()});List(a.length()){a.optJSONObject(it)}.filterNotNull()}catch(_:Exception){emptyList()}finally{conn.disconnect()}
- }
+
+class XtreamClient(
+    private val connectTimeoutMs: Int = 8000,
+    private val readTimeoutMs: Int = 12000
+) {
+    suspend fun authenticate(creds: XtreamCredentials): Boolean = withContext(Dispatchers.IO) {
+        val conn = open(creds.playerApiUrl("get_user_info"))
+        try {
+            if (conn.responseCode !in 200..299) return@withContext false
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            JSONObject(body).optJSONObject("user_info")?.optInt("auth", 0) == 1
+        } catch (_: Exception) {
+            false
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Downloads XMLTV directly to disk; the document is never buffered in heap memory. */
+    suspend fun fetchXmlTvEpg(creds: XtreamCredentials, destination: File): Boolean =
+        withContext(Dispatchers.IO) {
+            val url = creds.baseUrl() + "/xmltv.php?username=" +
+                enc(creds.username) + "&password=" + enc(creds.password)
+            val conn = open(url, readTimeoutMs * 3)
+            val temporary = File(destination.parentFile, destination.name + ".part")
+            try {
+                if (conn.responseCode !in 200..299) return@withContext false
+                BufferedInputStream(conn.inputStream).use { input ->
+                    BufferedOutputStream(temporary.outputStream()).use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var total = 0L
+                        var count: Int
+                        while (input.read(buffer).also { count = it } != -1) {
+                            output.write(buffer, 0, count)
+                            total += count
+                        }
+                        output.flush()
+                        if (total == 0L) return@withContext false
+                    }
+                }
+                // Validate the opening tag without reading the whole XMLTV file.
+                val prefix = temporary.inputStream().bufferedReader().use { it.readText().take(4096) }
+                if (!prefix.contains("<tv")) return@withContext false
+                if (destination.exists()) destination.delete()
+                temporary.renameTo(destination)
+            } catch (_: Exception) {
+                false
+            } finally {
+                temporary.delete()
+                conn.disconnect()
+            }
+        }
+
+    suspend fun fetchShortEpg(creds: XtreamCredentials, streamId: Int, limit: Int = 10): JSONArray =
+        withContext(Dispatchers.IO) {
+            if (streamId <= 0) return@withContext JSONArray()
+            val payload = fetchObject(
+                creds.playerApiUrl("get_short_epg", "stream_id=$streamId&limit=$limit")
+            )
+            payload?.optJSONArray("epg_listings") ?: JSONArray()
+        }
+
+    suspend fun fetchLiveStreams(c: XtreamCredentials) = fetchArray(c.playerApiUrl("get_live_streams")).mapNotNull { o ->
+        val id = o.optInt("stream_id", -1)
+        if (id <= 0) return@mapNotNull null
+        MediaCatalogItem(
+            "live_$id", id, MediaKind.LIVE,
+            o.optString("name").ifBlank { "Canal $id" },
+            genres = o.optString("category_name").takeIf { it.isNotBlank() },
+            techBadge = "AO VIVO",
+            backdropLandscapeUrl = pickLandscapeBackdrop(o),
+            posterPortraitUrl = cleanUrl(o.optString("stream_icon")),
+            streamUrl = streamUrl(c, "live", id.toString(), "ts")
+        )
+    }
+
+    suspend fun fetchVodStreams(c: XtreamCredentials) = fetchArray(c.playerApiUrl("get_vod_streams")).mapNotNull { o ->
+        val id = o.optInt("stream_id", -1)
+        if (id <= 0) return@mapNotNull null
+        val ext = o.optString("container_extension").ifBlank { "mp4" }
+            .filter { it.isLetterOrDigit() }.ifBlank { "mp4" }
+        MediaCatalogItem(
+            "vod_$id", id, MediaKind.VOD,
+            o.optString("name").ifBlank { "Filme $id" },
+            year = o.optString("year").takeIf { it.isNotBlank() },
+            genres = o.optString("genre").takeIf { it.isNotBlank() },
+            techBadge = ext.uppercase(),
+            backdropLandscapeUrl = pickLandscapeBackdrop(o),
+            posterPortraitUrl = cleanUrl(o.optString("stream_icon")),
+            streamUrl = streamUrl(c, "movie", id.toString(), ext)
+        )
+    }
+
+    suspend fun fetchSeries(c: XtreamCredentials) = fetchArray(c.playerApiUrl("get_series")).mapNotNull { o ->
+        val id = o.optInt("series_id", -1)
+        if (id <= 0) return@mapNotNull null
+        MediaCatalogItem(
+            "series_$id", id, MediaKind.SERIES,
+            o.optString("name").ifBlank { "Série $id" },
+            overview = o.optString("plot").takeIf { it.isNotBlank() },
+            year = o.optString("releaseDate").take(4).takeIf { it.length == 4 },
+            genres = o.optString("genre").takeIf { it.isNotBlank() },
+            backdropLandscapeUrl = pickLandscapeBackdrop(o),
+            posterPortraitUrl = cleanUrl(o.optString("cover")),
+            streamUrl = ""
+        )
+    }
+
+    private fun open(url: String, timeout: Int = readTimeoutMs) =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = connectTimeoutMs
+            readTimeout = timeout
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "CrystalPlayer-TV/1.0")
+            setRequestProperty("Accept", "application/json, application/xml, text/xml, */*")
+        }
+
+    private suspend fun fetchObject(url: String): JSONObject? = withContext(Dispatchers.IO) {
+        val conn = open(url)
+        try {
+            if (conn.responseCode !in 200..299) return@withContext null
+            JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private suspend fun fetchArray(url: String): List<JSONObject> = withContext(Dispatchers.IO) {
+        val conn = open(url)
+        try {
+            if (conn.responseCode !in 200..299) return@withContext emptyList()
+            val array = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
+            List(array.length()) { array.optJSONObject(it) }.filterNotNull()
+        } catch (_: Exception) {
+            emptyList()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun streamUrl(c: XtreamCredentials, type: String, id: String, ext: String) =
+        c.baseUrl() + "/" + type + "/" + c.streamPathSegment(c.username) + "/" +
+            c.streamPathSegment(c.password) + "/" + id + "." + ext
+
+    private fun pickLandscapeBackdrop(o: JSONObject): String? {
+        for (value in listOf(o.opt("backdrop_path"), o.opt("backdrop"))) {
+            val list = when (value) {
+                is JSONArray -> (0 until value.length()).map { value.optString(it) }
+                is String -> {
+                    val raw = value.trim()
+                    if (raw.startsWith("[")) runCatching { JSONArray(raw) }.getOrNull()
+                        ?.let { array -> (0 until array.length()).map { array.optString(it) } }.orEmpty()
+                    else listOf(raw)
+                }
+                else -> emptyList()
+            }
+            list.firstNotNullOfOrNull(::cleanUrl)?.let { return it }
+        }
+        return null
+    }
+
+    private fun cleanUrl(raw: String?): String? {
+        val value = raw?.trim()?.takeIf {
+            it.isNotEmpty() && it != "[]" && it != "null" && !it.startsWith("data:")
+        } ?: return null
+        val lower = value.lowercase()
+        if (lower.contains("poster") || lower.contains("portrait") || lower.contains("cover_vertical")) return null
+        return runCatching { URL(value) }.getOrNull()
+            ?.let { parsed -> value.takeIf { parsed.protocol == "http" || parsed.protocol == "https" } }
+    }
+
+    private fun enc(value: String): String =
+        java.net.URLEncoder.encode(value, Charsets.UTF_8.name())
 }
