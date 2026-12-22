@@ -79,6 +79,10 @@ class CrystalShellActivity : AppCompatActivity() {
         container.addView(recycler)
     }
 
+    fun submitCatalogItems(items: List<MediaCatalogItem>) {
+        trayAdapter.submitList(items)
+    }
+
     private fun loadCachedEpg() {
         lifecycleScope.launch {
             val count = withContext(Dispatchers.IO) { epgRepo.loadFromCache() }
