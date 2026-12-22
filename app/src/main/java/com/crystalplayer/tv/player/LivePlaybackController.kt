@@ -141,6 +141,8 @@ class LivePlaybackController(
     }
 
     fun hideOverlay() {
+        overlayRoot.clearFocus()
+        overlayRoot.findFocus()?.clearFocus()
         overlayRoot.visibility = View.GONE
         playerView.requestFocus()
     }
@@ -162,6 +164,8 @@ class LivePlaybackController(
     }
 
     fun closeChannelDrawer() {
+        drawerRoot.clearFocus()
+        drawerRoot.findFocus()?.clearFocus()
         drawerRoot.visibility = View.GONE
         overlayRoot.visibility = View.VISIBLE
         (overlayReturnFocus ?: btnChannels).requestFocus()
@@ -183,6 +187,8 @@ class LivePlaybackController(
 
     private fun selectFromDrawer(item: MediaCatalogItem) {
         playChannel(item, epgLookup(item), showOverlayBriefly = false)
+        drawerRoot.clearFocus()
+        drawerRoot.findFocus()?.clearFocus()
         drawerRoot.visibility = View.GONE
         overlayRoot.visibility = View.VISIBLE
         btnChannels.requestFocus()
@@ -190,6 +196,8 @@ class LivePlaybackController(
 
     private fun stopAndExit() {
         player?.stop()
+        drawerRoot.clearFocus()
+        overlayRoot.clearFocus()
         drawerRoot.visibility = View.GONE
         overlayRoot.visibility = View.GONE
         onExitPlayer()
