@@ -298,8 +298,8 @@ class CrystalShellActivity : AppCompatActivity() {
         heroWatch.nextFocusDownId = trayRecycler.id
         heroDetails.nextFocusDownId = trayRecycler.id
         listOf(heroWatch, heroDetails).forEach { button ->
-            button.setOnKeyListener { _, event ->
-                if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            button.setOnKeyListener { _, keyCode, event ->
+                if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                     sectionsAdapter.focusFirstAvailableItem()
                     true
                 } else {
