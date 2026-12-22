@@ -52,7 +52,6 @@ class CrystalShellActivity : AppCompatActivity() {
     private lateinit var trayRecycler: RecyclerView
     private lateinit var heroWatch: TextView
     private lateinit var heroDetails: TextView
-    private var activeNavView: View? = null
     private var focusedCardView: View? = null
     private var liveController: LivePlaybackController? = null
     private var liveLayer: FrameLayout? = null
@@ -85,13 +84,11 @@ class CrystalShellActivity : AppCompatActivity() {
         )
         tabs.forEachIndexed { index, view ->
             view.isSelected = index == 0
-            if (index == 0) activeNavView = view
             view.setOnFocusChangeListener { target, focused ->
                 target.animate().scaleX(if (focused) 1.05f else 1f)
                     .scaleY(if (focused) 1.05f else 1f)
                     .translationZ(if (focused) 10f else 0f).setDuration(120L).start()
                 if (focused) {
-                    activeNavView = target
                     lastFocusedTab = tabForView(target.id)
                     if (::heroWatch.isInitialized && ::heroDetails.isInitialized) {
                         heroWatch.nextFocusUpId = target.id
@@ -100,7 +97,6 @@ class CrystalShellActivity : AppCompatActivity() {
                 }
             }
             view.setOnClickListener {
-                activeNavView = view
                 tabs.forEachIndexed { selected, tab -> tab.isSelected = selected == index }
                 onSectionSelected(index)
             }
@@ -347,11 +343,6 @@ class CrystalShellActivity : AppCompatActivity() {
         val downTarget = if (home) heroWatch.id else trayRecycler.id
         listOf(R.id.navHome, R.id.navTv, R.id.navMovies, R.id.navSeries).forEach { id ->
             findViewById<View>(id).nextFocusDownId = downTarget
-        }
-        trayRecycler.post {
-            if (home && heroWatch.hasFocus().not() && heroDetails.hasFocus().not()) {
-                // Preserve the current focus when switching tabs; no forced focus jump.
-            }
         }
     }
 
