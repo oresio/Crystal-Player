@@ -100,7 +100,7 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host, SeriesHeroHost, 
 
         topBar = findViewById(R.id.crystal_top_bar)
         seriesHeroHostView = findViewById(R.id.series_hero_host)
-        seriesHeroBinder = HeroBannerBinder(seriesHeroHostView)
+        seriesHeroBinder = HeroBannerBinder(seriesHeroHostView, lifecycleScope)
         val contentContainer = findViewById<View>(R.id.screen_container)
         contentContainer.setPadding(
             contentContainer.paddingLeft,
@@ -171,7 +171,7 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host, SeriesHeroHost, 
         seriesHeroHostView.visibility = if (hasHeroFeed) View.VISIBLE else View.GONE
         val content = findViewById<View>(R.id.screen_container)
         (content.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
-            params.topMargin = if (hasHeroFeed) (336 * resources.displayMetrics.density).toInt() else 0
+            params.topMargin = if (hasHeroFeed) (390 * resources.displayMetrics.density).toInt() else 0
             content.layoutParams = params
         }
         topBar.bringToFront()
