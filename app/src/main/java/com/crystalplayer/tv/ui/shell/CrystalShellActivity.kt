@@ -442,8 +442,28 @@ class CrystalShellActivity : AppCompatActivity() {
         }
         Toast.makeText(this, "A carregar temporadas e episódios...", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
-            val info = withContext(Dispatchers.IO) {
-                xtreamClient.fetchSeriesInfo(creds, series.streamId)
+            val info = try {
+                withContext(Dispatchers.IO) {
+                    xtreamClient.fetchSeriesInfo(creds, series.streamId)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (isFinishing || isDestroyed) return@launch
+                val message = when (error) {
+                    is XtreamHttpException -> if (error.statusCode in setOf(401, 403)) {
+                        "Autenticação Xtream recusada. Confirma as credenciais."
+                    } else {
+                        "Erro HTTP ${error.statusCode} ao carregar os episódios."
+                    }
+                    is SocketTimeoutException -> "Tempo limite ao carregar os episódios."
+                    is XtreamParseException -> error.message ?: "Resposta inválida do servidor Xtream."
+                    is IOException -> error.message ?: "Falha de rede ao carregar os episódios."
+                    else -> error.message ?: "Não foi possível carregar os episódios."
+                }
+                Toast.makeText(this@CrystalShellActivity, message, Toast.LENGTH_LONG).show()
+                focusedCardView?.requestFocus()
+                return@launch
             }
             if (isFinishing || isDestroyed) return@launch
             if (info == null || info.seasons.isEmpty()) {
