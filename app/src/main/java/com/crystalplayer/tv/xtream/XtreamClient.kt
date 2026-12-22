@@ -112,6 +112,42 @@ class XtreamClient(
         )
     }
 
+    suspend fun fetchSeriesInfo(c: XtreamCredentials, seriesId: Int): SeriesInfo? {
+        if (seriesId <= 0) return null
+        val root = fetchObject(c.playerApiUrl("get_series_info", "series_id=$seriesId")) ?: return null
+        val episodesObject = root.optJSONObject("episodes") ?: return null
+        val seasons = mutableListOf<SeriesSeason>()
+        val seasonKeys = episodesObject.keys()
+        while (seasonKeys.hasNext()) {
+            val seasonKey = seasonKeys.next()
+            val seasonNumber = seasonKey.toIntOrNull() ?: continue
+            val array = episodesObject.optJSONArray(seasonKey) ?: continue
+            val episodes = buildList {
+                for (index in 0 until array.length()) {
+                    val episode = array.optJSONObject(index) ?: continue
+                    val episodeId = episode.optInt("id", -1)
+                    if (episodeId <= 0) continue
+                    val ext = episode.optString("container_extension").ifBlank { "mp4" }
+                        .filter { it.isLetterOrDigit() }.ifBlank { "mp4" }
+                    add(
+                        SeriesEpisode(
+                            id = episodeId,
+                            season = episode.optInt("season", seasonNumber),
+                            episodeNum = episode.optInt("episode_num", index + 1),
+                            title = episode.optString("title").ifBlank { "Episódio ${index + 1}" },
+                            containerExtension = ext
+                        )
+                    )
+                }
+            }.sortedWith(compareBy<SeriesEpisode> { it.episodeNum }.thenBy { it.id })
+            if (episodes.isNotEmpty()) seasons += SeriesSeason(seasonNumber, episodes)
+        }
+        return SeriesInfo(seriesId, seasons.sortedBy { it.season }).takeIf { it.seasons.isNotEmpty() }
+    }
+
+    fun buildSeriesEpisodeUrl(c: XtreamCredentials, episode: SeriesEpisode): String =
+        streamUrl(c, "series", episode.id.toString(), episode.containerExtension)
+
     suspend fun fetchSeries(c: XtreamCredentials) = fetchArray(c.playerApiUrl("get_series")).mapNotNull { o ->
         val id = o.optInt("series_id", -1)
         if (id <= 0) return@mapNotNull null
