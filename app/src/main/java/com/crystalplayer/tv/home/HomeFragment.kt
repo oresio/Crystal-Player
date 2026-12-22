@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -13,55 +14,52 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.crystalplayer.tv.R
-import com.crystalplayer.tv.ui.CrystalHeroController
-import com.crystalplayer.tv.ui.HeroMediaItem
+import com.crystalplayer.tv.ui.home.HeroBannerBinder
+import com.crystalplayer.tv.ui.home.HeroBannerItem
 import kotlinx.coroutines.launch
 
 class HomeFragment : Fragment() {
-
     interface Host {
         fun loadPosterImage(target: ImageView, url: String)
         fun onOpenMediaItem(item: HomePosterItem)
         fun provideHomeViewModel(): HomeViewModel
     }
 
-    private var heroController: CrystalHeroController? = null
+    private var heroBinder: HeroBannerBinder? = null
+    private var heroItems: List<HeroBannerItem> = emptyList()
+    private var sourceItems: List<HomePosterItem> = emptyList()
     private lateinit var rowsRecycler: RecyclerView
     private lateinit var scrollView: NestedScrollView
     private var lastFeedSignature: Int? = null
     private var lastHeroSignature: String? = null
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View = inflater.inflate(R.layout.fragment_home, container, false)
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(R.layout.fragment_home, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
         val host = parentFragment as? Host ?: activity as? Host
             ?: error("Activity ou parentFragment tem de implementar HomeFragment.Host")
-
         scrollView = view.findViewById(R.id.home_scroll)
         rowsRecycler = view.findViewById(R.id.rv_home_rows)
         rowsRecycler.layoutManager = LinearLayoutManager(requireContext())
 
-        val heroRoot = view.findViewById<View>(R.id.hero_include)
-        heroController = CrystalHeroController(
-            context = requireContext(),
-            posterView = heroRoot.findViewById(R.id.iv_hero_poster),
-            trailerView = heroRoot.findViewById(R.id.pv_hero_trailer),
-            titleView = heroRoot.findViewById(R.id.tv_hero_title),
-            metaView = heroRoot.findViewById(R.id.tv_hero_meta),
-            ratingsView = heroRoot.findViewById(R.id.tv_hero_ratings),
-            synopsisView = heroRoot.findViewById(R.id.tv_hero_synopsis),
-            loadPoster = host::loadPosterImage
-        )
-
-        scrollView.setOnScrollChangeListener(
-            NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
-                if (scrollY > 180) heroController?.pauseTrailer()
+        heroBinder = HeroBannerBinder(
+            root = view.findViewById(R.id.hero_include),
+            onWatch = { selected -> sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem) },
+            onDetails = { selected ->
+                val item = sourceItems.firstOrNull { it.id == selected.id }
+                if (item != null) AlertDialog.Builder(requireContext()).setTitle(item.title)
+                    .setMessage(listOf(item.meta, item.ratings, item.synopsis).filter { it.isNotBlank() }.joinToString("\n\n"))
+                    .setPositiveButton("Fechar", null).show()
+            },
+            onTrailerClick = { selected ->
+                val item = sourceItems.firstOrNull { it.id == selected.id }
+                if (item?.trailerSource.isNullOrBlank()) {
+                    android.widget.Toast.makeText(requireContext(), "Trailer indisponível para este título.", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    android.widget.Toast.makeText(requireContext(), "Fonte de trailer ainda não reproduzível neste cartão.", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         )
 
@@ -70,38 +68,44 @@ class HomeFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect { state ->
                     val feed = state.feed
-                    val signature = listOf(
-                        feed.continueWatching.map { it.id to it.progressPercent },
-                        feed.tmdbTopMovies.map { it.id },
-                        feed.tmdbTopSeries.map { it.id },
-                        feed.xtreamRecentMovies.map { it.id },
-                        feed.xtreamRecentSeries.map { it.id }
-                    ).hashCode()
-
+                    val signature = listOf(feed.continueWatching.map { it.id to it.progressPercent },
+                        feed.tmdbTopMovies.map { it.id }, feed.tmdbTopSeries.map { it.id },
+                        feed.xtreamRecentMovies.map { it.id }, feed.xtreamRecentSeries.map { it.id }).hashCode()
                     if (signature != lastFeedSignature) {
                         lastFeedSignature = signature
-                        submitRows(feed, host, viewModel::onPosterFocused)
-                    }
-
-                    state.heroItem?.let { hero ->
-                        val heroSig = "${hero.id}|${hero.ratings}|${hero.trailerSource}"
-                        if (heroSig != lastHeroSignature) {
-                            lastHeroSignature = heroSig
-                            updateHero(hero)
+                        val candidates = (feed.tmdbTopMovies + feed.tmdbTopSeries +
+                            feed.xtreamRecentMovies + feed.xtreamRecentSeries + feed.continueWatching)
+                            .distinctBy { it.id }.take(5)
+                        sourceItems = candidates
+                        heroItems = candidates.map(::toHeroBannerItem)
+                        heroBinder?.bind(heroItems)
+                        submitRows(feed, host) { item ->
+                            viewModel.onPosterFocused(item)
+                            val index = sourceItems.indexOfFirst { it.id == item.id }
+                            if (index >= 0) heroBinder?.showIndex(index)
                         }
+                    }
+                    state.heroItem?.let { hero ->
+                        val index = sourceItems.indexOfFirst { it.id == hero.id }
+                        if (index >= 0) heroBinder?.showIndex(index)
                     }
                 }
             }
         }
-
         if (savedInstanceState == null) viewModel.loadHome()
     }
 
-    private fun submitRows(
-        feed: HomeFeedData,
-        host: Host,
-        onFocused: (HomePosterItem) -> Unit
-    ) {
+    private fun toHeroBannerItem(item: HomePosterItem) = HeroBannerItem(
+        id = item.id, title = item.title, backdropUrl = item.backdropUrl ?: item.posterUrl,
+        clearLogoUrl = null, trailerThumbUrl = item.backdropUrl ?: item.posterUrl,
+        year = item.meta.split("•").firstOrNull()?.trim()?.takeIf { it.length == 4 }.orEmpty(),
+        genres = "", quality = "", audio = "",
+        tmdbRating = item.ratings.takeIf { it.contains("TMDB", true) },
+        imdbRating = item.ratings.takeIf { it.contains("IMDb", true) },
+        scorePercent = item.ratings.takeIf { it.contains("%") }, synopsis = item.synopsis
+    )
+
+    private fun submitRows(feed: HomeFeedData, host: Host, onFocused: (HomePosterItem) -> Unit) {
         val rows = listOf(
             HomeRow(HomeRowType.CONTINUE_WATCHING, "Continuar a ver", feed.continueWatching),
             HomeRow(HomeRowType.TMDB_TOP_MOVIES, "Mais vistos no TMDB • Filmes", feed.tmdbTopMovies),
@@ -109,38 +113,16 @@ class HomeFragment : Fragment() {
             HomeRow(HomeRowType.IPTV_RECENT_MOVIES, "Filmes recentes (Xtream)", feed.xtreamRecentMovies),
             HomeRow(HomeRowType.IPTV_RECENT_SERIES, "Séries recentes (Xtream)", feed.xtreamRecentSeries)
         ).filter { it.items.isNotEmpty() }
-
-        rowsRecycler.adapter = HomeRowsAdapter(
-            rows = rows,
-            loadImage = host::loadPosterImage,
-            onItemFocused = onFocused,
-            onItemClicked = host::onOpenMediaItem
-        )
-    }
-
-    private fun updateHero(item: HomePosterItem) {
-        heroController?.bind(
-            HeroMediaItem(
-                title = item.title,
-                meta = item.meta,
-                ratings = item.ratings,
-                synopsis = item.synopsis,
-                posterUrl = item.backdropUrl ?: item.posterUrl,
-                trailerUrl = item.trailerSource
-            )
-        )
-    }
-
-    override fun onPause() {
-        super.onPause()
-        heroController?.pauseTrailer()
+        rowsRecycler.adapter = HomeRowsAdapter(rows, host::loadPosterImage, onFocused, host::onOpenMediaItem)
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
-        heroController?.release()
-        heroController = null
+        heroBinder?.release()
+        heroBinder = null
+        heroItems = emptyList()
+        sourceItems = emptyList()
         lastFeedSignature = null
         lastHeroSignature = null
+        super.onDestroyView()
     }
 }
