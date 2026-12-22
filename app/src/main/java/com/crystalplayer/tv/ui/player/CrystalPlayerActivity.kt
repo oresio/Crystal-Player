@@ -4,8 +4,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import org.json.JSONArray
-import org.json.JSONObject
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -35,6 +33,7 @@ import com.crystalplayer.tv.data.WatchProgressStore
 import com.crystalplayer.tv.data.xtream.XtreamCredentialsStore
 import com.crystalplayer.tv.data.xtream.XtreamLiveEpgSource
 import com.crystalplayer.tv.data.xtream.XtreamLiveResult
+import com.crystalplayer.tv.data.xtream.LiveChannelsSession
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.player.WatchProgressTracker
 import java.util.Date
@@ -112,10 +111,8 @@ class CrystalPlayerActivity : AppCompatActivity() {
         setupHud(intent.getStringExtra(EXTRA_TITLE).orEmpty(), intent.getStringExtra(EXTRA_META_OR_EPG).orEmpty())
         setupDrawers()
         if (isLiveTv) {
-            val liveItems = parseLiveChannels(intent.getStringExtra(EXTRA_CHANNELS_JSON).orEmpty())
-            if (liveItems.isNotEmpty()) {
-                setChannels(liveItems)
-                val first = liveItems.first()
+            loadChannelsIntoDrawer()
+            channels.firstOrNull()?.let { first ->
                 tvTitle.text = first.name
                 tvMetaOrEpg.text = "${first.epgTitle} · ${first.epgRange}"
                 loadCrystalImage(ivArtworkOrChannelLogo, first.logoUrl)
@@ -250,25 +247,38 @@ class CrystalPlayerActivity : AppCompatActivity() {
         rvChannels.adapter = channelAdapter
     }
 
-    private fun loadEpgForDrawer() {
+    private fun loadChannelsIntoDrawer() {
+        val rawChannels = LiveChannelsSession.channels.value
+        if (rawChannels.isEmpty()) return
+        val items = rawChannels.map { channel ->
+            val epg = LiveChannelsSession.epgFor(channel.id)
+            LiveChannelItem(
+                id = channel.id,
+                number = channel.number,
+                name = channel.name,
+                logoUrl = channel.logoUrl,
+                streamUrl = channel.streamUrl,
+                epgTitle = epg?.title ?: "A carregar EPG...",
+                epgRange = epg?.range ?: "--:-- - --:--",
+                epgProgress = epg?.progress ?: 0
+            )
+        }
+        setChannels(items)
+    }
+
+    private fun loadEpgForDrawer(startIndex: Int = 0, count: Int = 12) {
         val credentials = XtreamCredentialsStore(applicationContext).load() ?: return
-        val visibleIds = channels.take(12).map { it.id }
-        if (visibleIds.isEmpty()) return
+        val raw = LiveChannelsSession.channels.value
+        if (raw.isEmpty()) return
+        val slice = raw.drop(startIndex.coerceAtLeast(0)).take(count)
         lifecycleScope.launch {
-            for (id in visibleIds) {
+            for (channel in slice) {
                 val result = withContext(Dispatchers.IO) {
-                    liveEpgSource.fetchShortEpg(credentials, id)
+                    liveEpgSource.fetchShortEpg(credentials, channel.id)
                 }
                 if (result is XtreamLiveResult.Success) {
-                    val summary = result.data
-                    channels = channels.map { channel ->
-                        if (channel.id == id) channel.copy(
-                            epgTitle = summary.title,
-                            epgRange = summary.range,
-                            epgProgress = summary.progress
-                        ) else channel
-                    }
-                    channelAdapter?.submitItems(channels)
+                    LiveChannelsSession.updateEpg(channel.id, result.data)
+                    if (isChannelDrawerOpen()) loadChannelsIntoDrawer()
                 }
             }
         }
@@ -318,8 +328,11 @@ class CrystalPlayerActivity : AppCompatActivity() {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (isLiveTv && !isTracksDrawerOpen() && !isChannelDrawerOpen()) {
                     channelDrawer.visibility = View.VISIBLE
+                    loadChannelsIntoDrawer()
                     rvChannels.requestFocus()
-                    loadEpgForDrawer()
+                    val firstVisible = (rvChannels.layoutManager as? LinearLayoutManager)
+                        ?.findFirstVisibleItemPosition()?.takeIf { it >= 0 } ?: 0
+                    loadEpgForDrawer(firstVisible, 12)
                     handler.removeCallbacks(hideHudRunnable)
                     return true
                 }
@@ -392,42 +405,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
         const val EXTRA_CLEAR_LOGO_URL = "extra_clear_logo_url"
         const val EXTRA_ARTWORK_URL = "extra_artwork_url"
         const val EXTRA_RESUME_POSITION_MS = "extra_resume_position_ms"
-        const val EXTRA_CHANNELS_JSON = "extra_channels_json"
 
-        fun serializeLiveChannels(items: List<LiveChannelItem>): String = JSONArray().apply {
-            items.forEach { item ->
-                put(JSONObject().apply {
-                    put("id", item.id)
-                    put("number", item.number)
-                    put("name", item.name)
-                    put("logoUrl", item.logoUrl ?: "")
-                    put("streamUrl", item.streamUrl)
-                    put("epgTitle", item.epgTitle)
-                    put("epgRange", item.epgRange)
-                    put("epgProgress", item.epgProgress)
-                })
-            }
-        }.toString()
-
-        private fun parseLiveChannels(raw: String): List<LiveChannelItem> {
-            if (raw.isBlank()) return emptyList()
-            return runCatching {
-                val array = JSONArray(raw)
-                List(array.length()) { i ->
-                    val obj = array.getJSONObject(i)
-                    LiveChannelItem(
-                        id = obj.optString("id"),
-                        number = obj.optString("number"),
-                        name = obj.optString("name"),
-                        logoUrl = obj.optString("logoUrl").ifBlank { null },
-                        streamUrl = obj.optString("streamUrl"),
-                        epgTitle = obj.optString("epgTitle"),
-                        epgRange = obj.optString("epgRange"),
-                        epgProgress = obj.optInt("epgProgress", 0)
-                    )
-                }
-            }.getOrDefault(emptyList())
-        }
     }
 }
 
