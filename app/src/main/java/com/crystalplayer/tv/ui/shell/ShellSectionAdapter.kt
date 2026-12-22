@@ -1,8 +1,6 @@
 package com.crystalplayer.tv.ui.shell
 
 import android.graphics.Typeface
-import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -39,6 +37,7 @@ class ShellSectionAdapter(
 ) : RecyclerView.Adapter<ShellSectionAdapter.SectionVH>() {
 
     private val sections = mutableListOf<ShellSection>()
+    private val activeAdapters = linkedSetOf<MediaTrayAdapter>()
 
     init {
         setHasStableIds(false)
@@ -51,12 +50,8 @@ class ShellSectionAdapter(
     }
 
     fun refreshEpg() {
-        for (index in 0 until itemCount) {
-            (findAdapterAt(index))?.refreshEpg()
-        }
+        activeAdapters.toList().forEach { it.refreshEpg() }
     }
-
-    private fun findAdapterAt(index: Int): MediaTrayAdapter? = null
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SectionVH {
         val context = parent.context
@@ -115,9 +110,8 @@ class ShellSectionAdapter(
         holder.cards.stopScroll()
         holder.cards.clearFocus()
         holder.cards.adapter = null
+        holder.boundAdapter?.let(activeAdapters::remove)
         holder.boundAdapter = null
-        holder.status.setOnFocusChangeListener(null)
-        holder.status.setOnClickListener(null)
         super.onViewRecycled(holder)
     }
 
@@ -144,14 +138,20 @@ class ShellSectionAdapter(
             }
             status.text = statusText
             status.visibility = if (statusText.isBlank()) View.GONE else View.VISIBLE
-            status.isFocusable = statusText.isNotBlank()
-            status.isClickable = statusText.isNotBlank()
+            status.isFocusable = statusText.isNotBlank() || bucket.items.isEmpty()
+            status.isClickable = status.isFocusable
             status.setOnClickListener { onRetry() }
+            status.setOnFocusChangeListener { view, focused ->
+                view.alpha = if (focused) 1f else 0.82f
+            }
             val adapter = boundAdapter ?: MediaTrayAdapter(
                 onItemFocused,
                 onItemPlay,
                 epgLookup
-            ).also { boundAdapter = it }
+            ).also {
+                boundAdapter = it
+                activeAdapters += it
+            }
             cards.adapter = adapter
             adapter.submitList(bucket.items)
             cards.visibility = if (bucket.items.isEmpty()) View.GONE else View.VISIBLE
