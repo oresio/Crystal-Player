@@ -15,7 +15,8 @@ class XtreamClient(
     private val readTimeoutMs: Int = 12000
 ) {
     suspend fun authenticate(creds: XtreamCredentials): Boolean = withContext(Dispatchers.IO) {
-        val conn = open(creds.playerApiUrl("get_user_info"))
+        val authUrl = creds.baseUrl() + "/player_api.php?username=" + enc(creds.username) + "&password=" + enc(creds.password)
+        val conn = open(authUrl)
         try {
             if (conn.responseCode !in 200..299) return@withContext false
             val body = conn.inputStream.bufferedReader().use { it.readText() }
@@ -50,7 +51,11 @@ class XtreamClient(
                     }
                 }
                 // Validate the opening tag without reading the whole XMLTV file.
-                val prefix = temporary.inputStream().bufferedReader().use { it.readText().take(4096) }
+                val prefix = temporary.inputStream().bufferedReader().use { reader ->
+                    val chars = CharArray(4096)
+                    val count = reader.read(chars)
+                    if (count > 0) String(chars, 0, count) else ""
+                }
                 if (!prefix.contains("<tv")) return@withContext false
                 if (destination.exists()) destination.delete()
                 temporary.renameTo(destination)
