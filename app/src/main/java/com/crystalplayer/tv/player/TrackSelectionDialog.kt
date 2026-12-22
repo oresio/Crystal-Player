@@ -2,6 +2,8 @@ package com.crystalplayer.tv.player
 
 import android.content.Context
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -42,7 +44,7 @@ class TrackSelectionDialog(
         dialog.setOnShowListener {
             dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
             dialog.window?.setLayout(dp(760), (context.resources.displayMetrics.heightPixels * 0.82f).toInt())
-            content.getChildAt(1)?.requestFocus()
+            firstFocusable(content)?.requestFocus()
         }
         dialog.show()
     }
@@ -106,6 +108,16 @@ class TrackSelectionDialog(
             }
         }
         parent.addView(option, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
+    }
+
+    private fun firstFocusable(view: View): View? {
+        if (view.isFocusable && view.visibility == View.VISIBLE) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                firstFocusable(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
     }
 
     private fun dp(value: Int): Int =
