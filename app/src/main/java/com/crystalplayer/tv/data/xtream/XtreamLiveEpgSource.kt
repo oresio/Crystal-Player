@@ -23,8 +23,11 @@ data class XtreamLiveChannel(
     val name: String,
     val logoUrl: String?,
     val streamUrl: String,
-    val epgChannelId: String?
+    val epgChannelId: String?,
+    val categoryId: String? = null
 )
+
+data class XtreamLiveCategory(val id: String, val name: String)
 
 data class XtreamEpgSummary(
     val title: String,
@@ -68,13 +71,32 @@ class XtreamLiveEpgSource {
                                 name = name,
                                 logoUrl = icon,
                                 streamUrl = streamUrl,
-                                epgChannelId = epgId
+                                epgChannelId = epgId,
+                                categoryId = obj.optString("category_id").takeIf { it.isNotBlank() && it != "null" }
                             )
                         )
                     }
                 }
                 XtreamLiveResult.Success(channels)
             }
+        }
+    }
+
+    fun fetchLiveCategories(creds: XtreamCredentials): XtreamLiveResult<List<XtreamLiveCategory>> {
+        val base = creds.serverUrl.trim().trimEnd('/')
+        val u = URLEncoder.encode(creds.username.trim(), "UTF-8")
+        val p = URLEncoder.encode(creds.password.trim(), "UTF-8")
+        val endpoint = "$base/player_api.php?username=$u&password=$p&action=get_live_categories"
+        return when (val res = getJsonArray(endpoint)) {
+            is XtreamLiveResult.AuthError -> res
+            is XtreamLiveResult.NetworkError -> res
+            is XtreamLiveResult.Success -> XtreamLiveResult.Success(buildList {
+                for (i in 0 until res.data.length()) {
+                    val obj = res.data.optJSONObject(i) ?: continue
+                    val id = obj.optString("category_id").takeIf { it.isNotBlank() } ?: continue
+                    add(XtreamLiveCategory(id, obj.optString("category_name").ifBlank { "Categoria $id" }))
+                }
+            })
         }
     }
 
