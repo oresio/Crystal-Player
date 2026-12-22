@@ -45,11 +45,7 @@ class HomeFragment : Fragment() {
         rowsRecycler = view.findViewById(R.id.rv_home_rows)
         rowsRecycler.layoutManager = LinearLayoutManager(requireContext())
 
-        heroBinder = HeroBannerBinder(
-            root = view.findViewById(R.id.hero_include),
-            onWatch = { selected -> sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem) },
-            onDetails = { selected -> sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem) },
-        )
+        heroBinder = HeroBannerBinder(root = view.findViewById(R.id.hero_include))
 
         val viewModel = host.provideHomeViewModel()
         viewLifecycleOwner.lifecycleScope.launch {
