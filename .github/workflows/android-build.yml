@@ -2,7 +2,7 @@ name: Crystal Player Android Build
 
 on:
   push:
-    branches: [ "main", "feature/xtream-carousel" ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
