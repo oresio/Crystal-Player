@@ -39,9 +39,9 @@ data class XtreamLiveChannel(
 interface CatalogSource {
     suspend fun getRecentMovies(limit: Int = 30): List<HomePosterItem>
     suspend fun getRecentSeries(limit: Int = 30): List<HomePosterItem>
-    override suspend fun getRecentMoviesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
+    suspend fun getRecentMoviesResult(limit: Int = 30): XtreamResult<List<HomePosterItem>> =
         XtreamResult.Success(getRecentMovies(limit))
-    override suspend fun getRecentSeriesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
+    suspend fun getRecentSeriesResult(limit: Int = 30): XtreamResult<List<HomePosterItem>> =
         XtreamResult.Success(getRecentSeries(limit))
 }
 
@@ -70,11 +70,20 @@ class XtreamCatalogSource(
             when (val response = fetchArray("get_vod_streams")) {
                 is XtreamResult.Success -> {
                     val root = creds.baseUrl.trimEnd('/')
-                    val items = response.data.toJsonObjects()
-                        .sortedByDescending { it.optLong("added", 0L) }
+                    val rawItems = response.data.toJsonObjects()
+                    val timestamps = rawItems.map { it.optString("added").toLongOrNull() ?: 0L }
+                    val hasAddedTimestamps = timestamps.any { it > 0L }
+                    val items = rawItems
+                        .mapIndexed { idx, obj -> idx to obj }
+                        .let { indexed ->
+                            if (hasAddedTimestamps) indexed.sortedByDescending { it.second.optString("added").toLongOrNull() ?: 0L }
+                            else indexed.reversed()
+                        }
                         .take(limit.coerceAtLeast(0))
-                        .mapIndexed { idx, obj ->
+                        .mapIndexed { idx, pair ->
+                            val obj = pair.second
                             val streamId = obj.optString("stream_id").ifBlank { idx.toString() }
+                            val addedTimestamp = obj.optString("added").toLongOrNull() ?: 0L
                             val ext = obj.optString("container_extension").ifBlank { "mp4" }
                             HomePosterItem(
                                 id = "xtream_vod_$streamId",
@@ -83,6 +92,9 @@ class XtreamCatalogSource(
                                 meta = listOfNotNull(obj.optString("year").takeIf { it.isNotBlank() }, "Xtream").joinToString(" • "),
                                 ratings = obj.optString("rating").takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" } ?: "",
                                 synopsis = obj.optString("plot"),
+                                tmdbId = obj.optString("tmdb_id").takeIf { it.isNotBlank() && it != "0" && it != "null" },
+                                year = obj.optString("year").takeIf { it.isNotBlank() && it != "null" },
+                                addedTimestampSec = addedTimestamp,
                                 streamUrl = "$root/movie/${enc(creds.username)}/${enc(creds.password)}/$streamId.$ext"
                             )
                         }
@@ -96,11 +108,19 @@ class XtreamCatalogSource(
         withContext(Dispatchers.IO) {
             when (val response = fetchArray("get_series")) {
                 is XtreamResult.Success -> {
-                    val items = response.data.toJsonObjects()
-                        .sortedByDescending { it.optLong("last_modified", 0L) }
+                    val rawItems = response.data.toJsonObjects()
+                    val hasAddedTimestamps = rawItems.any { (it.optString("last_modified").toLongOrNull() ?: 0L) > 0L }
+                    val items = rawItems
+                        .mapIndexed { idx, obj -> idx to obj }
+                        .let { indexed ->
+                            if (hasAddedTimestamps) indexed.sortedByDescending { it.second.optString("last_modified").toLongOrNull() ?: 0L }
+                            else indexed.reversed()
+                        }
                         .take(limit.coerceAtLeast(0))
-                        .mapIndexed { idx, obj ->
+                        .mapIndexed { idx, pair ->
+                            val obj = pair.second
                             val seriesId = obj.optString("series_id").ifBlank { idx.toString() }
+                            val addedTimestamp = obj.optString("last_modified").toLongOrNull() ?: 0L
                             HomePosterItem(
                                 id = "xtream_series_$seriesId",
                                 title = obj.optString("name").trim(),
@@ -108,7 +128,10 @@ class XtreamCatalogSource(
                                 backdropUrl = obj.optJSONArray("backdrop_path")?.optString(0),
                                 meta = listOfNotNull(obj.optString("releaseDate").take(4).takeIf { it.isNotBlank() }, "Xtream").joinToString(" • "),
                                 ratings = obj.optString("rating").takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" } ?: "",
-                                synopsis = obj.optString("plot")
+                                synopsis = obj.optString("plot"),
+                                tmdbId = obj.optString("tmdb_id").takeIf { it.isNotBlank() && it != "0" && it != "null" },
+                                year = obj.optString("releaseDate").take(4).takeIf { it.isNotBlank() },
+                                addedTimestampSec = addedTimestamp
                             )
                         }
                     XtreamResult.Success(items)
