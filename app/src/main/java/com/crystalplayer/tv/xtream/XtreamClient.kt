@@ -89,7 +89,7 @@ class XtreamClient(
             val payload = fetchObject(
                 creds.playerApiUrl("get_short_epg", "stream_id=$streamId&limit=$limit")
             )
-            payload?.optJSONArray("epg_listings") ?: JSONArray()
+            payload.optJSONArray("epg_listings") ?: JSONArray()
         }
 
     suspend fun fetchLiveStreams(c: XtreamCredentials) = fetchArray(c.playerApiUrl("get_live_streams")).mapNotNull { o ->
@@ -126,7 +126,7 @@ class XtreamClient(
 
     suspend fun fetchSeriesInfo(c: XtreamCredentials, seriesId: Int): SeriesInfo? {
         if (seriesId <= 0) return null
-        val root = fetchObject(c.playerApiUrl("get_series_info", "series_id=$seriesId")) ?: return null
+        val root = fetchObject(c.playerApiUrl("get_series_info", "series_id=$seriesId"))
         val episodesObject = root.optJSONObject("episodes") ?: return null
         val seasons = mutableListOf<SeriesSeason>()
         val seasonKeys = episodesObject.keys()
@@ -184,15 +184,20 @@ class XtreamClient(
             setRequestProperty("Accept", "application/json, application/xml, text/xml, */*")
         }
 
-    private suspend fun fetchObject(url: String): JSONObject? = withContext(Dispatchers.IO) {
+    private suspend fun fetchObject(url: String): JSONObject = withContext(Dispatchers.IO) {
         val conn = open(url)
         try {
-            if (conn.responseCode !in 200..299) return@withContext null
-            JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
+                throw XtreamHttpException(code, detail?.take(240).orEmpty())
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            try {
+                JSONObject(body)
+            } catch (error: org.json.JSONException) {
+                throw XtreamParseException("Resposta JSON inválida do servidor Xtream.", error)
+            }
         } finally {
             conn.disconnect()
         }
