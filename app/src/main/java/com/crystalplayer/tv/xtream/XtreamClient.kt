@@ -83,6 +83,7 @@ class XtreamClient(
             "live_$id", id, MediaKind.LIVE,
             o.optString("name").ifBlank { "Canal $id" },
             genres = o.optString("category_name").takeIf { it.isNotBlank() },
+            epgChannelId = o.optString("epg_channel_id").takeIf { it.isNotBlank() && it != "null" },
             techBadge = "AO VIVO",
             backdropLandscapeUrl = pickLandscapeBackdrop(o),
             posterPortraitUrl = cleanUrl(o.optString("stream_icon")),
