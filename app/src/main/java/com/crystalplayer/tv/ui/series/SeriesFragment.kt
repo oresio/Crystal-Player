@@ -71,7 +71,7 @@ class SeriesFragment : Fragment() {
                 val catalog = source.getRecentSeriesResult(Int.MAX_VALUE)
                 val dailyTrending = runCatching { TmdbClient().getDailyTrendingSeries(100) }.getOrDefault(emptyList())
                 val continueWatching = runCatching { WatchProgressStore(requireContext()).getContinueWatching(Int.MAX_VALUE) }
-                    .getOrDefault(emptyList()).filter { it.id.startsWith("xtream_series_") }
+                    .getOrDefault(emptyList()).filter { it.id.startsWith("xtream_series_") || it.id.startsWith("series_") }
                 FeedLoadResult(categories, catalog, dailyTrending, continueWatching)
             }
             if (!isAdded) return@launch
@@ -89,7 +89,15 @@ class SeriesFragment : Fragment() {
                     )
                     val topTen = sections.trendingSeriesInList.take(10).mapIndexed { index, item -> item.toSeriesPoster(index + 1) }
                     val continueItems = result.continueWatching.map { saved ->
-                        val current = allSeries.firstOrNull { it.id == saved.id } ?: saved
+                        val seriesId = when {
+                            saved.id.startsWith("xtream_series_") -> saved.id.removePrefix("xtream_series_")
+                            saved.id.startsWith("series_") -> saved.id.removePrefix("series_").substringBefore("_episode_")
+                            else -> ""
+                        }
+                        val current = allSeries.firstOrNull { it.id == "xtream_series_$seriesId" } ?: saved.copy(
+                            id = "xtream_series_$seriesId",
+                            title = saved.title.substringBefore(" · T").ifBlank { saved.title }
+                        )
                         current.toSeriesPoster()
                     }
                     val latest = sections.latestSeriesInList.map { it.toSeriesPoster() }
