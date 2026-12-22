@@ -2,6 +2,7 @@ package com.crystalplayer.tv.home
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -41,6 +42,8 @@ class LiveTvFragment : Fragment() {
     private var previewPlayer: ExoPlayer? = null
     private var playerView: PlayerView? = null
     private var currentChannel: XtreamLiveChannel? = null
+    private var activeChannelId: String? = null
+    private var lastClickTimestampMs: Long = 0L
     private var allChannels: List<XtreamLiveChannel> = emptyList()
     private var visibleChannels: List<XtreamLiveChannel> = emptyList()
     private var categories: List<XtreamLiveCategory> = emptyList()
@@ -69,7 +72,7 @@ class LiveTvFragment : Fragment() {
         rvChannels.layoutManager = LinearLayoutManager(requireContext())
         rvCategories.layoutManager = LinearLayoutManager(requireContext())
         channelsAdapter = LiveChannelAdapter(
-            onClick = { selectChannel(it, view, creds) },
+            onClick = { onChannelClicked(it, view, creds) },
             onLeft = { openCategoryDrawer(rvCategories) }
         )
         categoriesAdapter = LiveCategoryAdapter(
@@ -102,16 +105,7 @@ class LiveTvFragment : Fragment() {
             (it as ImageButton).setImageResource(if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause)
         }
         view.findViewById<Button>(R.id.btnFullscreen).setOnClickListener {
-            val channel = currentChannel ?: return@setOnClickListener
-            previewPlayer?.pause()
-            val intent = Intent(requireContext(), CrystalPlayerActivity::class.java).apply {
-                putExtra(CrystalPlayerActivity.EXTRA_IS_LIVE, true)
-                putExtra(CrystalPlayerActivity.EXTRA_STREAM_URL, channel.streamUrl)
-                putExtra(CrystalPlayerActivity.EXTRA_TITLE, channel.name)
-                putExtra(CrystalPlayerActivity.EXTRA_META_OR_EPG, view.findViewById<TextView>(R.id.tvEpgProgramTitle).text.toString())
-                putExtra(CrystalPlayerActivity.EXTRA_ARTWORK_URL, channel.logoUrl)
-            }
-            startActivity(intent)
+            currentChannel?.let { launchFullscreenLive(it, view) }
         }
         view.findViewById<Button>(R.id.btnRecord).setOnClickListener {
             Toast.makeText(requireContext(), "A gravação não está disponível neste player.", Toast.LENGTH_SHORT).show()
@@ -164,7 +158,6 @@ class LiveTvFragment : Fragment() {
             categories = (cats as? XtreamLiveResult.Success)?.data.orEmpty()
             categoriesAdapter?.submit(listOf(XtreamLiveCategory(ALL_ID, "Todos")) + categories, ALL_ID)
             applyCategory(null, view)
-            allChannels.firstOrNull()?.let { selectChannel(it, view, creds) }
             loadEpgBatch(allChannels, 0, creds)
         }
     }
@@ -182,6 +175,34 @@ class LiveTvFragment : Fragment() {
         root.findViewById<RecyclerView>(R.id.rvLiveChannels).post {
             root.findViewById<RecyclerView>(R.id.rvLiveChannels).findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
         }
+    }
+
+    private fun onChannelClicked(channel: XtreamLiveChannel, root: View, creds: com.crystalplayer.tv.data.xtream.XtreamCredentials) {
+        val now = SystemClock.elapsedRealtime()
+        val isSameActive = activeChannelId == channel.id
+        if (!isSameActive) {
+            activeChannelId = channel.id
+            lastClickTimestampMs = now
+            selectChannel(channel, root, creds)
+            muted = false
+            previewPlayer?.volume = 1f
+            root.findViewById<ImageButton>(R.id.btnPreviewMute).contentDescription = "Silenciar"
+            return
+        }
+        if (now - lastClickTimestampMs >= 180L) launchFullscreenLive(channel, root)
+    }
+
+    private fun launchFullscreenLive(channel: XtreamLiveChannel, root: View) {
+        previewPlayer?.pause()
+        playerView?.player = null
+        val intent = Intent(requireContext(), CrystalPlayerActivity::class.java).apply {
+            putExtra(CrystalPlayerActivity.EXTRA_IS_LIVE, true)
+            putExtra(CrystalPlayerActivity.EXTRA_STREAM_URL, channel.streamUrl)
+            putExtra(CrystalPlayerActivity.EXTRA_TITLE, channel.name)
+            putExtra(CrystalPlayerActivity.EXTRA_META_OR_EPG, root.findViewById<TextView>(R.id.tvEpgProgramTitle).text.toString())
+            putExtra(CrystalPlayerActivity.EXTRA_ARTWORK_URL, channel.logoUrl)
+        }
+        startActivity(intent)
     }
 
     private fun selectChannel(channel: XtreamLiveChannel, root: View, creds: com.crystalplayer.tv.data.xtream.XtreamCredentials) {
