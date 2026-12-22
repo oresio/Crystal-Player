@@ -39,26 +39,27 @@ class XtreamClient(
             var output: java.io.FileOutputStream? = null
             try {
                 if (conn.responseCode !in 200..299) return@withContext false
-                output = atomic.startWrite()
+                val stream = atomic.startWrite()
+                output = stream
                 val prefix = java.io.ByteArrayOutputStream(4096)
                 BufferedInputStream(conn.inputStream).use { input ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     var total = 0L
                     var count: Int
                     while (input.read(buffer).also { count = it } != -1) {
-                        output.write(buffer, 0, count)
+                        stream.write(buffer, 0, count)
                         if (prefix.size() < 4096) {
                             prefix.write(buffer, 0, minOf(count, 4096 - prefix.size()))
                         }
                         total += count
                     }
                     if (total == 0L || !prefix.toString(Charsets.UTF_8.name()).contains("<tv")) {
-                        atomic.failWrite(output)
+                        atomic.failWrite(stream)
                         output = null
                         return@withContext false
                     }
                 }
-                atomic.finishWrite(output)
+                atomic.finishWrite(stream)
                 output = null
                 true
             } catch (_: Exception) {
