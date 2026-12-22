@@ -27,6 +27,7 @@ class CrystalShellActivity:AppCompatActivity(){
   val rv=RecyclerView(this).apply{layoutParams=FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,150.dp());layoutManager=LinearLayoutManager(this@CrystalShellActivity,RecyclerView.HORIZONTAL,false);clipChildren=false;clipToPadding=false;setPadding(4.dp(),4.dp(),4.dp(),8.dp());isFocusable=false}
   trayAdapter=MediaTrayAdapter(::bindHeroFromItem,::onItemPlay);rv.adapter=trayAdapter;container.addView(rv)
  }
+ fun submitCatalogItems(items:List<MediaCatalogItem>){trayAdapter.submitList(items)}
  private fun bindHeroFromItem(item:MediaCatalogItem){heroController.bind(HeroBannerUiModel(item.id,item.title,item.overview,item.backdropLandscapeUrl,item.clearLogoUrl,item.year,item.genres,item.techBadge))}
  private fun onItemPlay(item:MediaCatalogItem){Toast.makeText(this,getString(R.string.media_play_not_ready),Toast.LENGTH_SHORT).show()}
  private fun onSectionSelected(index:Int){/* A ligação do catálogo Xtream será feita na etapa de dados. */}
