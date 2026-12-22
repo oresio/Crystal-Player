@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginBottom="6dp" android:background="@drawable/bg_crystal_row_focus"
+    android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:padding="10dp">
+    <TextView android:id="@+id/tvChNum" android:layout_width="44dp" android:layout_height="wrap_content" android:textColor="#94A3B8" android:textSize="14sp" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/tvChName" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#F8FAFC" android:textSize="16sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tvChEpg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#94A3B8" android:textSize="13sp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="110dp" android:layout_height="wrap_content" android:gravity="end" android:orientation="vertical">
+        <ProgressBar android:id="@+id/pbChEpg" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp" android:max="100" android:progressTint="#38BDF8" />
+        <TextView android:id="@+id/tvChRange" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="#94A3B8" android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>
