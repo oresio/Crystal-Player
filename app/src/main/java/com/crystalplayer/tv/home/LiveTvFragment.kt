@@ -1,0 +1,330 @@
+package com.crystalplayer.tv.home
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.crystalplayer.tv.R
+import com.crystalplayer.tv.data.xtream.LiveChannelsSession
+import com.crystalplayer.tv.data.xtream.XtreamCredentialsStore
+import com.crystalplayer.tv.data.xtream.XtreamLiveCategory
+import com.crystalplayer.tv.data.xtream.XtreamLiveChannel
+import com.crystalplayer.tv.data.xtream.XtreamLiveEpgSource
+import com.crystalplayer.tv.data.xtream.XtreamLiveResult
+import com.crystalplayer.tv.data.xtream.XtreamEpgSummary
+import com.crystalplayer.tv.ui.player.CrystalPlayerActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class LiveTvFragment : Fragment() {
+    private val source = XtreamLiveEpgSource()
+    private var previewPlayer: ExoPlayer? = null
+    private var playerView: PlayerView? = null
+    private var currentChannel: XtreamLiveChannel? = null
+    private var allChannels: List<XtreamLiveChannel> = emptyList()
+    private var visibleChannels: List<XtreamLiveChannel> = emptyList()
+    private var categories: List<XtreamLiveCategory> = emptyList()
+    private var activeCategoryId: String? = null
+    private var drawer: LinearLayout? = null
+    private var channelsAdapter: LiveChannelAdapter? = null
+    private var categoriesAdapter: LiveCategoryAdapter? = null
+    private var muted = true
+    private var paused = false
+    private var favorite = false
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
+        inflater.inflate(R.layout.fragment_live_tv, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val creds = XtreamCredentialsStore(requireContext()).load()
+        if (creds == null) {
+            Toast.makeText(requireContext(), "Configura primeiro a conta Xtream.", Toast.LENGTH_LONG).show()
+            return
+        }
+        drawer = view.findViewById(R.id.drawerCategories)
+        val rvChannels = view.findViewById<RecyclerView>(R.id.rvLiveChannels)
+        val rvCategories = view.findViewById<RecyclerView>(R.id.rvCategories)
+        rvChannels.layoutManager = LinearLayoutManager(requireContext())
+        rvCategories.layoutManager = LinearLayoutManager(requireContext())
+        channelsAdapter = LiveChannelAdapter { selectChannel(it, view, creds) }
+        categoriesAdapter = LiveCategoryAdapter { selectCategory(it, view) }
+        rvChannels.adapter = channelsAdapter
+        rvCategories.adapter = categoriesAdapter
+        playerView = view.findViewById(R.id.previewPlayerView)
+        previewPlayer = ExoPlayer.Builder(requireContext()).build().also {
+            playerView?.useController = false
+            playerView?.player = it
+            it.volume = 0f
+        }
+
+        view.findViewById<ImageButton>(R.id.btnPreviewMute).setOnClickListener {
+            muted = !muted
+            previewPlayer?.volume = if (muted) 0f else 1f
+            it.contentDescription = if (muted) "Ativar som" else "Silenciar"
+        }
+        view.findViewById<ImageButton>(R.id.btnPreviewPause).setOnClickListener {
+            paused = !paused
+            if (paused) previewPlayer?.pause() else previewPlayer?.play()
+            (it as ImageButton).setImageResource(if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause)
+        }
+        view.findViewById<Button>(R.id.btnFullscreen).setOnClickListener {
+            val channel = currentChannel ?: return@setOnClickListener
+            previewPlayer?.pause()
+            val intent = Intent(requireContext(), CrystalPlayerActivity::class.java).apply {
+                putExtra(CrystalPlayerActivity.EXTRA_IS_LIVE, true)
+                putExtra(CrystalPlayerActivity.EXTRA_STREAM_URL, channel.streamUrl)
+                putExtra(CrystalPlayerActivity.EXTRA_TITLE, channel.name)
+                putExtra(CrystalPlayerActivity.EXTRA_META_OR_EPG, view.findViewById<TextView>(R.id.tvEpgProgramTitle).text.toString())
+                putExtra(CrystalPlayerActivity.EXTRA_ARTWORK_URL, channel.logoUrl)
+            }
+            startActivity(intent)
+        }
+        view.findViewById<Button>(R.id.btnRecord).setOnClickListener {
+            Toast.makeText(requireContext(), "A gravação não está disponível neste player.", Toast.LENGTH_SHORT).show()
+        }
+        view.findViewById<Button>(R.id.btnFavorite).setOnClickListener {
+            favorite = !favorite
+            (it as Button).text = if (favorite) "★ Favorito" else "Favorito"
+            currentChannel?.let { channel ->
+                requireContext().getSharedPreferences("crystal_live_favorites", 0).edit()
+                    .putBoolean(channel.id, favorite).apply()
+            }
+        }
+
+        rvChannels.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                openCategoryDrawer(rvCategories)
+                true
+            } else false
+        }
+        drawer?.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_BACK)) {
+                closeCategoryDrawer(rvChannels); true
+            } else false
+        }
+        rvCategories.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                closeCategoryDrawer(rvChannels); true
+            } else false
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                Pair(source.fetchLiveStreams(creds), source.fetchLiveCategories(creds))
+            }
+            val streams = result.first
+            val cats = result.second
+            if (streams !is XtreamLiveResult.Success) {
+                val msg = (streams as? XtreamLiveResult.AuthError)?.message
+                    ?: (streams as? XtreamLiveResult.NetworkError)?.message ?: "Não foi possível carregar os canais."
+                Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            allChannels = streams.data
+            LiveChannelsSession.updateChannels(allChannels)
+            categories = (cats as? XtreamLiveResult.Success)?.data.orEmpty()
+            categoriesAdapter?.submit(listOf(XtreamLiveCategory(ALL_ID, "Todos")) + categories, ALL_ID)
+            applyCategory(null, view)
+            allChannels.firstOrNull()?.let { selectChannel(it, view, creds) }
+        }
+    }
+
+    private fun selectCategory(category: XtreamLiveCategory, root: View) {
+        activeCategoryId = category.id.takeUnless { it == ALL_ID }
+        categoriesAdapter?.setActive(category.id)
+        applyCategory(activeCategoryId, root)
+        closeCategoryDrawer(root.findViewById(R.id.rvLiveChannels))
+    }
+
+    private fun applyCategory(id: String?, root: View) {
+        visibleChannels = if (id == null) allChannels else allChannels.filter { it.categoryId == id }
+        channelsAdapter?.submit(visibleChannels, currentChannel?.id)
+        root.findViewById<RecyclerView>(R.id.rvLiveChannels).post {
+            root.findViewById<RecyclerView>(R.id.rvLiveChannels).findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+        }
+    }
+
+    private fun selectChannel(channel: XtreamLiveChannel, root: View, creds: com.crystalplayer.tv.data.xtream.XtreamCredentials) {
+        currentChannel = channel
+        channelsAdapter?.setSelected(channel.id)
+        previewPlayer?.apply {
+            setMediaItem(MediaItem.fromUri(channel.streamUrl))
+            prepare()
+            playWhenReady = true
+        }
+        val prefs = requireContext().getSharedPreferences("crystal_live_favorites", 0)
+        favorite = prefs.getBoolean(channel.id, false)
+        root.findViewById<Button>(R.id.btnFavorite).text = if (favorite) "★ Favorito" else "Favorito"
+        loadImage(root.findViewById(R.id.ivEpgChannelLogo), channel.logoUrl)
+        root.findViewById<TextView>(R.id.tvEpgChannelName).text = channel.name
+        root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = "A carregar programação..."
+        root.findViewById<TextView>(R.id.tvEpgMeta).text = "EPG Xtream"
+        root.findViewById<TextView>(R.id.tvEpgSynopsis).text = "Informação de programação fornecida pelo servidor."
+        root.findViewById<TextView>(R.id.tvSlotNowRange).text = "AGORA"
+        root.findViewById<TextView>(R.id.tvSlotNowTitle).text = "A carregar..."
+        root.findViewById<TextView>(R.id.tvSlotNextRange).text = "A SEGUIR"
+        root.findViewById<TextView>(R.id.tvSlotNextTitle).text = "Sem dados"
+        root.findViewById<TextView>(R.id.tvSlotLaterRange).text = "PRÓXIMO"
+        root.findViewById<TextView>(R.id.tvSlotLaterTitle).text = "Sem dados"
+        root.findViewById<ProgressBar>(R.id.pbSlotNow).progress = 0
+        viewLifecycleOwner.lifecycleScope.launch {
+            val epg = withContext(Dispatchers.IO) { source.fetchShortEpg(creds, channel.id) }
+            if (currentChannel?.id != channel.id) return@launch
+            if (epg is XtreamLiveResult.Success) {
+                val summary = epg.data
+                LiveChannelsSession.updateEpg(channel.id, summary)
+                bindEpg(summary, root)
+            } else {
+                root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = "Sem informação EPG"
+                root.findViewById<TextView>(R.id.tvSlotNowTitle).text = "Sem dados"
+            }
+        }
+    }
+
+    private fun bindEpg(epg: XtreamEpgSummary, root: View) {
+        root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = epg.title
+        root.findViewById<TextView>(R.id.tvSlotNowRange).text = epg.range
+        root.findViewById<TextView>(R.id.tvSlotNowTitle).text = epg.title
+        root.findViewById<ProgressBar>(R.id.pbSlotNow).progress = epg.progress
+    }
+
+    private fun openCategoryDrawer(rv: RecyclerView) {
+        drawer?.visibility = View.VISIBLE
+        drawer?.translationX = -dp(250)
+        drawer?.animate()?.translationX(0f)?.setDuration(180)?.start()
+        rv.post { rv.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+    }
+
+    private fun closeCategoryDrawer(rv: RecyclerView) {
+        drawer?.animate()?.translationX(-dp(250))?.setDuration(150)?.withEndAction {
+            drawer?.visibility = View.GONE
+            drawer?.translationX = 0f
+            rv.requestFocus()
+        }?.start()
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun loadImage(target: ImageView, url: String?) {
+        if (url.isNullOrBlank()) {
+            Glide.with(target).clear(target); target.setImageDrawable(null); return
+        }
+        Glide.with(target).load(url).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).into(target)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!paused) previewPlayer?.play()
+    }
+
+    override fun onPause() {
+        previewPlayer?.pause()
+        super.onPause()
+    }
+
+    override fun onDestroyView() {
+        playerView?.player = null
+        previewPlayer?.release()
+        previewPlayer = null
+        playerView = null
+        super.onDestroyView()
+    }
+
+    private class LiveChannelAdapter(private val click: (XtreamLiveChannel) -> Unit) :
+        RecyclerView.Adapter<LiveChannelAdapter.Holder>() {
+        private var items: List<XtreamLiveChannel> = emptyList()
+        private var selectedId: String? = null
+        fun submit(list: List<XtreamLiveChannel>, selected: String?) { items = list; selectedId = selected; notifyDataSetChanged() }
+        fun setSelected(id: String) { selectedId = id; notifyDataSetChanged() }
+        class Holder(v: View) : RecyclerView.ViewHolder(v) {
+            val number: TextView = v.findViewById(R.id.tvChannelNumber)
+            val name: TextView = v.findViewById(R.id.tvChannelName)
+            val epg: TextView = v.findViewById(R.id.tvChannelEpg)
+            val pct: TextView = v.findViewById(R.id.tvChannelEpgPct)
+            val progress: ProgressBar = v.findViewById(R.id.pbChannelEpg)
+            val logo: ImageView = v.findViewById(R.id.ivChannelLogo)
+        }
+        override fun onCreateViewHolder(parent: ViewGroup, type: Int) =
+            Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_live_channel_row, parent, false))
+        override fun onBindViewHolder(h: Holder, position: Int) {
+            val item = items[position]
+            val epg = LiveChannelsSession.epgFor(item.id)
+            h.number.text = item.number
+            h.name.text = item.name
+            h.epg.text = epg?.title ?: "Programação indisponível"
+            h.progress.progress = epg?.progress ?: 0
+            h.pct.text = epg?.let { "${it.progress}%" } ?: "—"
+            h.itemView.isSelected = selectedId == item.id
+            if (item.logoUrl.isNullOrBlank()) { Glide.with(h.logo).clear(h.logo); h.logo.setImageDrawable(null) }
+            else Glide.with(h.logo).load(item.logoUrl).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).into(h.logo)
+            h.itemView.setOnClickListener { click(item) }
+        }
+        override fun getItemCount() = items.size
+    }
+
+    private class LiveCategoryAdapter(private val click: (XtreamLiveCategory) -> Unit) :
+        RecyclerView.Adapter<LiveCategoryAdapter.Holder>() {
+        private var items: List<XtreamLiveCategory> = emptyList()
+        private var active = ALL_ID
+        fun submit(list: List<XtreamLiveCategory>, selected: String) { items = list; active = selected; notifyDataSetChanged() }
+        fun setActive(id: String) { active = id; notifyDataSetChanged() }
+        class Holder(v: View) : RecyclerView.ViewHolder(v) {
+            val label: TextView = v.findViewById(android.R.id.text1)
+            val marker: View = v.findViewById(R.id.categoryActiveMarker)
+        }
+        override fun onCreateViewHolder(parent: ViewGroup, type: Int): Holder {
+            val row = LinearLayout(parent.context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                isFocusable = true; isClickable = true
+                setPadding(12, 14, 12, 14)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0x00101120); cornerRadius = 12f
+                }
+            }
+            val marker = View(parent.context).apply { id = R.id.categoryActiveMarker }
+            row.addView(marker, LinearLayout.LayoutParams(dpStatic(parent, 4), dpStatic(parent, 28)))
+            val label = TextView(parent.context).apply { id = android.R.id.text1; setTextColor(0xFFF8FAFC.toInt()); textSize = 15f; setPadding(12, 0, 0, 0) }
+            row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+            return Holder(row)
+        }
+        override fun onBindViewHolder(h: Holder, position: Int) {
+            val item = items[position]
+            val selected = item.id == active
+            h.label.text = item.name
+            h.label.setTextColor(if (selected) 0xFF38BDF8.toInt() else 0xFFF8FAFC.toInt())
+            h.marker.setBackgroundColor(if (selected) 0xFF38BDF8.toInt() else 0x00000000)
+            h.marker.layoutParams = h.marker.layoutParams.apply { width = dpStatic(h.itemView, 4); height = dpStatic(h.itemView, 28) }
+            h.itemView.setOnClickListener { click(item) }
+            h.itemView.setOnFocusChangeListener { v, focused ->
+                if (focused) v.setBackgroundColor(0x2238BDF8) else v.setBackgroundColor(0x00101120)
+            }
+        }
+        override fun getItemCount() = items.size
+        companion object {
+            private fun dpStatic(v: View, n: Int) = (n * v.resources.displayMetrics.density).toInt()
+            private fun dpStatic(parent: ViewGroup, n: Int) = (n * parent.resources.displayMetrics.density).toInt()
+        }
+    }
+
+    companion object { private const val ALL_ID = "__all__" }
+}
