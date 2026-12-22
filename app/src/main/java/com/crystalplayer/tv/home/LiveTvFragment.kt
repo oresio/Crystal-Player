@@ -449,7 +449,7 @@ class LiveTvFragment : Fragment() {
         private var items: List<XtreamLiveChannel> = emptyList()
         private var selectedId: String? = null
         fun submit(list: List<XtreamLiveChannel>, selected: String?) { items = list; selectedId = selected; notifyDataSetChanged() }
-        fun setSelected(id: String) { selectedId = id; notifyDataSetChanged() }
+        fun setSelected(id: String?) { selectedId = id; notifyDataSetChanged() }
         class Holder(v: View) : RecyclerView.ViewHolder(v) {
             val number: TextView = v.findViewById(R.id.tvChannelNumber)
             val name: TextView = v.findViewById(R.id.tvChannelName)
