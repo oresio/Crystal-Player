@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#060A12">
+    <include android:id="@+id/hero_include" layout="@layout/view_crystal_hero_banner"
+        android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="52dp"
+        android:fillViewport="false" android:scrollbars="none" android:paddingStart="36dp"
+        android:paddingEnd="36dp">
+        <LinearLayout android:id="@+id/catalog_categories" android:layout_width="wrap_content"
+            android:layout_height="match_parent" android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/rv_catalog_rows"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:clipChildren="false" android:clipToPadding="false"
+        android:descendantFocusability="afterDescendants" android:overScrollMode="never" />
+    <TextView android:id="@+id/tv_catalog_state" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:padding="18dp" android:textColor="#F8FAFC"
+        android:visibility="gone" />
+</LinearLayout>
