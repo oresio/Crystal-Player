@@ -138,7 +138,7 @@ class VodPlaybackController(
                         playPause?.setImageResource(if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
                     }
                     override fun onPlaybackStateChanged(state: Int) {
-                        if (state == Player.STATE_ENDED) currentItem?.let(progressStore::clear)
+                        if (state == Player.STATE_ENDED) currentItem?.let { completed -> progressStore.clear(completed.id) }
                     }
                 })
                 playerView.player = exo
