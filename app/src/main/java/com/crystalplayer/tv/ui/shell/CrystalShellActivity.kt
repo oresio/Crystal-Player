@@ -337,7 +337,7 @@ class CrystalShellActivity : AppCompatActivity() {
 
     private fun openLivePlayer(item: MediaCatalogItem) {
         closeLivePlayer()
-        val root = findViewById<FrameLayout>(R.id.shellRoot)
+        val root = findViewById<ViewGroup>(R.id.shellRoot)
         val layer = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
