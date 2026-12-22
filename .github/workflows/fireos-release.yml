@@ -6,6 +6,7 @@ on:
       - feature/xtream-carousel
     paths:
       - "app/build.gradle.kts"
+      - "app/src/main/AndroidManifest.xml"
       - ".github/workflows/fireos-release.yml"
       - "scripts/prepare_branding.py"
       - "assets/branding/**"
@@ -84,12 +85,12 @@ jobs:
           mkdir -p release-output
           mapfile -t apks < <(find app/build/outputs/apk/fireos/release -maxdepth 1 -type f -name "*.apk")
           test "${#apks[@]}" -eq 1
-          cp "${apks[0]}" "release-output/CrystalPlayer.00.00.07-FireOS8.apk"
-          test -s "release-output/CrystalPlayer.00.00.07-FireOS8.apk"
+          cp "${apks[0]}" "release-output/CrystalPlayer.00.00.08-FireOS8.apk"
+          test -s "release-output/CrystalPlayer.00.00.08-FireOS8.apk"
 
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "release-output/CrystalPlayer.00.00.07-FireOS8.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "release-output/CrystalPlayer.00.00.08-FireOS8.apk"
 
       - name: Remove temporary keystore
         if: always()
@@ -98,7 +99,7 @@ jobs:
       - name: Upload signed Fire OS 8 APK
         uses: actions/upload-artifact@v4
         with:
-          name: CrystalPlayer.00.00.07-FireOS8
-          path: release-output/CrystalPlayer.00.00.07-FireOS8.apk
+          name: CrystalPlayer.00.00.08-FireOS8
+          path: release-output/CrystalPlayer.00.00.08-FireOS8.apk
           if-no-files-found: error
           retention-days: 14
