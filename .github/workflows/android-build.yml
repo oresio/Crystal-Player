@@ -2,7 +2,7 @@ name: Crystal Player Android Build
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/xtream-carousel" ]
   workflow_dispatch:
 
 jobs:
@@ -49,6 +49,10 @@ jobs:
           echo "store_password=$(test -n "$ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD" && echo presente || echo vazio)"
           echo "key_alias=$(test -n "$ORG_GRADLE_PROJECT_KEY_ALIAS" && echo presente || echo vazio)"
           echo "key_password=$(test -n "$ORG_GRADLE_PROJECT_KEY_PASSWORD" && echo presente || echo vazio)"
+          test -f "$ORG_GRADLE_PROJECT_CRYSTAL_KEYSTORE_PATH"
+          test -n "$ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD"
+          test -n "$ORG_GRADLE_PROJECT_KEY_ALIAS"
+          test -n "$ORG_GRADLE_PROJECT_KEY_PASSWORD"
 
       - name: Prepare Crystal Player branding resources
         run: |
@@ -70,8 +74,19 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/keystore"
 
+      - name: Rename release APKs
+        run: |
+          find app/build/outputs/apk -type f -path "*/release/*.apk" -print0 | while IFS= read -r -d '' apk; do
+            case "$apk" in
+              *fireos*) suffix="FireOS" ;;
+              *androidtv*) suffix="AndroidTV" ;;
+              *) suffix="Android" ;;
+            esac
+            cp "$apk" "app/build/outputs/apk/CrystalPlayer.00.00.06-$suffix.apk"
+          done
+
       - name: Upload release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: crystal-player-release-apks
-          path: app/build/outputs/apk/**/release/*.apk
+          name: CrystalPlayer.00.00.06
+          path: app/build/outputs/apk/CrystalPlayer.00.00.06-*.apk
