@@ -79,7 +79,16 @@ class SettingsFragment : Fragment() {
             SettingsSection.ABOUT -> "Acerca da App"
         }
         subtitle.text = "Crystal Player · Preferências da sessão atual"
-        options.submit(optionsForSection(value, c?.username ?: "—", host, "$status · Validade: $expiry", cacheText, BuildConfig.VERSION_NAME, BuildConfig.FLAVOR.ifBlank { "androidtv" }))
+        val rows = optionsForSection(value, c?.username ?: "—", host, "$status · Validade: $expiry", cacheText, BuildConfig.VERSION_NAME, BuildConfig.FLAVOR.ifBlank { "androidtv" })
+        options.submit(rows.map { row ->
+            val display = when (row.id) {
+                "resize" -> prefs.getString("resize", "Fit") ?: "Fit"
+                "buffer_live" -> prefs.getString("buffer_live", "Moderado") ?: "Moderado"
+                "resume" -> if (prefs.getBoolean("resume", true)) "Ativo" else "Desativado"
+                else -> row.valueText
+            }
+            row.copy(valueText = display)
+        })
     }
 
     private fun refreshAccount() {
@@ -170,7 +179,7 @@ class SettingsFragment : Fragment() {
             .setMessage("Remove credenciais Xtream, catálogo em memória e histórico de reprodução.")
             .setNegativeButton("Cancelar", null).setPositiveButton("Terminar") { _, _ ->
                 XtreamCredentialsStore(requireContext()).clear(); SearchCatalogSession.clear()
-                WatchProgressStore(requireContext()).clear(); prefs.edit().clear().apply()
+                WatchProgressStore(requireContext()).clear(); com.crystalplayer.tv.player.PlaybackPrefsStore(requireContext()).clearAllResumePositions(); prefs.edit().clear().apply()
                 startActivity(Intent(requireContext(), com.crystalplayer.tv.ui.splash.SplashActivity::class.java).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK })
                 requireActivity().finish()
             }.show()
