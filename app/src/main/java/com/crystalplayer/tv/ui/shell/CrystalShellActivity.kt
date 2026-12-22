@@ -147,6 +147,7 @@ class CrystalShellActivity : AppCompatActivity() {
             isFocusable = false
         }
         catalogStatus = TextView(this).apply {
+            id = View.generateViewId()
             setTextColor(getColor(R.color.crystal_text_secondary))
             textSize = 13f
             setPadding(4.dp(), 2.dp(), 4.dp(), 8.dp())
