@@ -30,6 +30,7 @@ import com.crystalplayer.tv.home.HomeRepository
 import com.crystalplayer.tv.home.HomeViewModel
 import com.crystalplayer.tv.ui.player.CrystalPlayerActivity
 import com.crystalplayer.tv.ui.player.LiveChannelItem
+import com.crystalplayer.tv.ui.series.SeriesDetailsActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,9 +81,7 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
             context = this,
             watchStore = watchStore,
             playerLauncher = playerActivityLauncher,
-            onOpenSeries = { seriesItem ->
-                // TODO: abrir ecrã de temporadas/episódios (Xtream get_series_info)
-            }
+            onOpenSeries = { seriesItem -> openSeriesDetails(seriesItem) }
         )
 
         topBar = findViewById(R.id.crystal_top_bar)
@@ -170,7 +169,24 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
     }
 
     override fun onOpenMediaItem(item: HomePosterItem) {
-        playbackLauncher.open(item)
+        if (item.id.startsWith("xtream_series_")) openSeriesDetails(item)
+        else playbackLauncher.open(item)
+    }
+
+    private fun openSeriesDetails(item: HomePosterItem) {
+        val seriesId = item.id.removePrefix("xtream_series_").takeIf { it != item.id }.orEmpty()
+        if (seriesId.isBlank()) {
+            AlertDialog.Builder(this).setTitle("Séries")
+                .setMessage("Não foi possível identificar a série no catálogo Xtream.")
+                .setPositiveButton("Fechar", null).show()
+            return
+        }
+        startActivity(Intent(this, SeriesDetailsActivity::class.java).apply {
+            putExtra(SeriesDetailsActivity.EXTRA_SERIES_ID, seriesId)
+            putExtra(SeriesDetailsActivity.EXTRA_TITLE, item.title)
+            putExtra(SeriesDetailsActivity.EXTRA_BACKDROP, item.backdropUrl)
+            putExtra(SeriesDetailsActivity.EXTRA_POSTER, item.posterUrl)
+        })
     }
 
     override fun provideHomeViewModel(): HomeViewModel = homeViewModel
