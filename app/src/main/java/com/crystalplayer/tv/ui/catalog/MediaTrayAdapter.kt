@@ -44,8 +44,12 @@ class MediaTrayAdapter(
 
     fun refreshEpg() = notifyItemRangeChanged(0, itemCount, PAYLOAD_EPG)
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        CardVH(LayoutInflater.from(parent.context).inflate(R.layout.item_crystal_media_card, parent, false))
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardVH {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_crystal_media_card, parent, false)
+        view.stateListAnimator = null
+        return CardVH(view)
+    }
 
     override fun onBindViewHolder(holder: CardVH, position: Int) = holder.bind(items[position])
     override fun onBindViewHolder(holder: CardVH, position: Int, payloads: MutableList<Any>) {
@@ -69,10 +73,11 @@ class MediaTrayAdapter(
                 Glide.with(image).load(art).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
                     .dontAnimate().into(image)
             }
-            itemView.setOnFocusChangeListener { view, focused ->
-                view.animate().scaleX(if (focused) 1.06f else 1f)
-                    .scaleY(if (focused) 1.06f else 1f)
-                    .translationZ(if (focused) 12f else 0f).setDuration(120L).start()
+            itemView.animate().cancel()
+            itemView.isSelected = false
+            itemView.isActivated = false
+            itemView.stateListAnimator = null
+            itemView.setOnFocusChangeListener { _, focused ->
                 if (focused) onItemFocused(item)
             }
             itemView.setOnClickListener { onItemPlay(item) }
