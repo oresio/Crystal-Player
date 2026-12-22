@@ -144,9 +144,10 @@ class CrystalSplashActivity : AppCompatActivity() {
             val atomic = AtomicFile(cacheDir.resolve("xtream_short_epg.json"))
             var output: java.io.FileOutputStream? = null
             try {
-                output = atomic.startWrite()
-                output.write(cached.toString().toByteArray(Charsets.UTF_8))
-                atomic.finishWrite(output)
+                val stream = atomic.startWrite()
+                output = stream
+                stream.write(cached.toString().toByteArray(Charsets.UTF_8))
+                atomic.finishWrite(stream)
                 output = null
             } catch (error: Exception) {
                 output?.let { atomic.failWrite(it) }
