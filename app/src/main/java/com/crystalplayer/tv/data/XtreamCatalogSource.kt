@@ -39,9 +39,9 @@ data class XtreamLiveChannel(
 interface CatalogSource {
     suspend fun getRecentMovies(limit: Int = 30): List<HomePosterItem>
     suspend fun getRecentSeries(limit: Int = 30): List<HomePosterItem>
-    override suspend fun getRecentMoviesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
+    suspend fun getRecentMoviesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
         XtreamResult.Success(getRecentMovies(limit))
-    override suspend fun getRecentSeriesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
+    suspend fun getRecentSeriesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
         XtreamResult.Success(getRecentSeries(limit))
 }
 
@@ -65,7 +65,7 @@ class XtreamCatalogSource(
             else -> emptyList()
         }
 
-    suspend fun getRecentMoviesResult(limit: Int = 30): XtreamResult<List<HomePosterItem>> =
+    override suspend fun getRecentMoviesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
         withContext(Dispatchers.IO) {
             when (val response = fetchArray("get_vod_streams")) {
                 is XtreamResult.Success -> {
@@ -104,7 +104,7 @@ class XtreamCatalogSource(
             }
         }
 
-    suspend fun getRecentSeriesResult(limit: Int = 30): XtreamResult<List<HomePosterItem>> =
+    override suspend fun getRecentSeriesResult(limit: Int): XtreamResult<List<HomePosterItem>> =
         withContext(Dispatchers.IO) {
             when (val response = fetchArray("get_series")) {
                 is XtreamResult.Success -> {
