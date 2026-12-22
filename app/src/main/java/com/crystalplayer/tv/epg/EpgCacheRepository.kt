@@ -1,5 +1,6 @@
 package com.crystalplayer.tv.epg
 
+import android.util.Base64
 import android.util.Xml
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,15 +18,15 @@ class EpgCacheRepository(private val cacheDir: File) {
     suspend fun loadFromCache(nowMs: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
         val xml = File(cacheDir, "xtream_epg.xml")
         val fallback = File(cacheDir, "xtream_short_epg.json")
-        pruneExpiredCache(xmlFile, shortJsonFile, nowMs)
-        val xmlParsed = if (xmlFile.isFile && xmlFile.length() > 0L) runCatching { parseXmlTv(xmlFile) }.getOrDefault(emptyMap()) else emptyMap()
-        val parsed = (if (xmlParsed.isNotEmpty()) xmlParsed else if (shortJsonFile.isFile && shortJsonFile.length() > 0L) parseShortEpgJson(shortJsonFile) else emptyMap()).mapValues
-            xml.isFile && xml.length() > 0L -> runCatching { parseXmlTv(xml) }.getOrElse {
-                if (fallback.isFile && fallback.length() > 0L) parseShortEpgJson(fallback) else emptyMap()
-            }
-            fallback.isFile && fallback.length() > 0L -> parseShortEpgJson(fallback)
-            else -> emptyMap()
-        }.mapValues { (_, entries) -> entries.filter { it.endEpochMs > nowMs - 6 * 60 * 60 * 1000L }.sortedBy { it.startEpochMs } }
+        pruneExpiredCache(xml, fallback, nowMs)
+        val xmlIndex = if (xml.isFile && xml.length() > 0L) {
+            runCatching { parseXmlTv(xml) }.getOrDefault(emptyMap())
+        } else emptyMap()
+        val parsed = (if (xmlIndex.isNotEmpty()) xmlIndex else if (fallback.isFile && fallback.length() > 0L) {
+            runCatching { parseShortEpgJson(fallback) }.getOrDefault(emptyMap())
+        } else emptyMap()).mapValues { (_, entries) ->
+            entries.filter { it.endEpochMs > nowMs - 6 * 60 * 60 * 1000L }.sortedBy { it.startEpochMs }
+        }
         indexByChannel = parsed
         parsed.values.sumOf { it.size }
     }
@@ -33,7 +34,7 @@ class EpgCacheRepository(private val cacheDir: File) {
     fun nowNextFor(channelKey: String, nowMs: Long = System.currentTimeMillis()): ChannelEpgNowNext {
         val entries = indexByChannel[channelKey] ?: return ChannelEpgNowNext(null, null)
         val currentIndex = entries.indexOfFirst { nowMs >= it.startEpochMs && nowMs < it.endEpochMs }
-        val current = if (currentIndex >= 0) entries[currentIndex] else null
+        val current = entries.getOrNull(currentIndex)
         val next = if (currentIndex >= 0) entries.drop(currentIndex + 1).firstOrNull()
             else entries.firstOrNull { it.startEpochMs > nowMs }
         return ChannelEpgNowNext(current, next)
@@ -95,41 +96,35 @@ class EpgCacheRepository(private val cacheDir: File) {
                 event = parser.next()
             }
         }
-        return result.mapValues { (_, values) -> values.sortedBy { it.startEpochMs } }
+        return result.mapValues { (_, entries) -> entries.sortedBy { it.startEpochMs } }
     }
 
     private fun parseShortEpgJson(file: File): Map<String, List<EpgProgramme>> {
         val text = file.bufferedReader().use { it.readText() }
         val result = LinkedHashMap<String, MutableList<EpgProgramme>>()
-        // Current cache format: array of {stream_id, epg_listings}; accept keyed objects too.
         val root = runCatching { JSONObject(text) }.getOrNull()
         if (root != null) {
             val keys = root.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
-                val listings = root.optJSONObject(key)?.optJSONArray("epg_listings") ?: continue
-                addListings(result, key, listings)
+                addListings(result, key, root.optJSONObject(key)?.optJSONArray("epg_listings") ?: JSONArray())
             }
         } else {
             val array = runCatching { JSONArray(text) }.getOrNull() ?: return emptyMap()
             for (i in 0 until array.length()) {
                 val channel = array.optJSONObject(i) ?: continue
-                val streamId = channel.optString("stream_id").takeIf { it.isNotBlank() }
+                val streamId = channel.optString("stream_id").takeIf { it.isNotBlank() && it != "null" }
                 val epgId = channel.optString("epg_channel_id").takeIf { it.isNotBlank() && it != "null" }
                 val listings = channel.optJSONArray("epg_listings") ?: JSONArray()
                 if (epgId != null) addListings(result, epgId, listings)
                 if (streamId != null && streamId != epgId) addListings(result, streamId, listings)
             }
         }
-        return result.mapValues { (_, values) -> values.sortedBy { it.startEpochMs } }
+        return result.mapValues { (_, entries) -> entries.sortedBy { it.startEpochMs } }
     }
 
-    private fun addListings(
-        target: MutableMap<String, MutableList<EpgProgramme>>,
-        channelKey: String,
-        listings: JSONArray
-    ) {
-        val values = target.getOrPut(channelKey) { mutableListOf() }
+    private fun addListings(target: MutableMap<String, MutableList<EpgProgramme>>, key: String, listings: JSONArray) {
+        val entries = target.getOrPut(key) { mutableListOf() }
         for (i in 0 until listings.length()) {
             val item = listings.optJSONObject(i) ?: continue
             val title = decodeText(item.optString("title")).trim()
@@ -137,10 +132,8 @@ class EpgCacheRepository(private val cacheDir: File) {
             val start = timestampMs(item.opt("start_timestamp") ?: item.opt("start"))
             val end = timestampMs(item.opt("stop_timestamp") ?: item.opt("end_timestamp") ?: item.opt("stop"))
             if (start <= 0L || end <= start) continue
-            values.add(EpgProgramme(
-                channelKey, title, start, end,
-                decodeText(item.optString("description")).takeIf { it.isNotBlank() }
-            ))
+            entries.add(EpgProgramme(key, title, start, end,
+                decodeText(item.optString("description")).takeIf { it.isNotBlank() }))
         }
     }
 
@@ -153,13 +146,12 @@ class EpgCacheRepository(private val cacheDir: File) {
     private fun decodeText(value: String): String {
         val clean = value.trim()
         if (clean.isEmpty()) return clean
-        return runCatching {
-            String(android.util.Base64.decode(clean, android.util.Base64.DEFAULT), Charsets.UTF_8)
-        }.getOrDefault(clean).takeIf { it.isNotBlank() } ?: clean
+        return runCatching { String(Base64.decode(clean, Base64.DEFAULT), Charsets.UTF_8) }
+            .getOrNull()?.takeIf { it.isNotBlank() } ?: clean
     }
 
-    private fun parseXmlTvDate(raw: String): Long {
-        if (raw.isBlank()) return 0L
+    private fun parseXmlTvDate(raw: String?): Long {
+        if (raw.isNullOrBlank()) return 0L
         val formats = listOf("yyyyMMddHHmmss Z", "yyyyMMddHHmm Z", "yyyyMMddHHmmss", "yyyyMMddHHmm")
         for (pattern in formats) {
             val parsed = runCatching {
