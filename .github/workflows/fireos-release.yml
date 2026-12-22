@@ -1,0 +1,104 @@
+name: Crystal Player Fire OS 8 Release APK
+
+on:
+  push:
+    branches:
+      - feature/xtream-carousel
+    paths:
+      - "app/build.gradle.kts"
+      - ".github/workflows/fireos-release.yml"
+      - "scripts/prepare_branding.py"
+      - "assets/branding/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-fireos-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/xtream-carousel
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install Android 35 platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          mkdir -p "$RUNNER_TEMP/keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore/crystal-release.jks"
+          test -s "$RUNNER_TEMP/keystore/crystal-release.jks"
+
+      - name: Check release signing configuration
+        env:
+          ORG_GRADLE_PROJECT_CRYSTAL_KEYSTORE_PATH: ${{ runner.temp }}/keystore/crystal-release.jks
+          ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -f "$ORG_GRADLE_PROJECT_CRYSTAL_KEYSTORE_PATH"
+          test -n "$ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD"
+          test -n "$ORG_GRADLE_PROJECT_KEY_ALIAS"
+          test -n "$ORG_GRADLE_PROJECT_KEY_PASSWORD"
+          echo "Release signing configuration is present."
+
+      - name: Prepare Crystal Player branding resources
+        run: |
+          python3 -m pip install --disable-pip-version-check Pillow
+          python3 scripts/prepare_branding.py
+
+      - name: Assemble signed Fire OS 8 release APK
+        env:
+          ORG_GRADLE_PROJECT_CRYSTAL_KEYSTORE_PATH: ${{ runner.temp }}/keystore/crystal-release.jks
+          ORG_GRADLE_PROJECT_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          ORG_GRADLE_PROJECT_TMDB_ACCESS_TOKEN: ${{ secrets.TMDB_ACCESS_TOKEN }}
+          ORG_GRADLE_PROJECT_OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+        run: |
+          gradle --no-daemon --stacktrace assembleFireosRelease
+          mkdir -p release-output
+          mapfile -t apks < <(find app/build/outputs/apk/fireos/release -maxdepth 1 -type f -name "*.apk")
+          test "${#apks[@]}" -eq 1
+          cp "${apks[0]}" "release-output/CrystalPlayer.00.00.07-FireOS8.apk"
+          test -s "release-output/CrystalPlayer.00.00.07-FireOS8.apk"
+
+      - name: Verify APK signature
+        run: |
+          apksigner verify --verbose "release-output/CrystalPlayer.00.00.07-FireOS8.apk"
+
+      - name: Remove temporary keystore
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keystore"
+
+      - name: Upload signed Fire OS 8 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CrystalPlayer.00.00.07-FireOS8
+          path: release-output/CrystalPlayer.00.00.07-FireOS8.apk
+          if-no-files-found: error
+          retention-days: 14
