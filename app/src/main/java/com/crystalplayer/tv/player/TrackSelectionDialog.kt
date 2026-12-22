@@ -1,7 +1,7 @@
 package com.crystalplayer.tv.player
 
 import android.content.Context
-import android.view.View
+import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -17,6 +17,8 @@ class TrackSelectionDialog(
     private val player: ExoPlayer,
     private val trackSelector: DefaultTrackSelector
 ) {
+    private var activeDialog: AlertDialog? = null
+
     fun show() {
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -31,17 +33,18 @@ class TrackSelectionDialog(
         }
         addSection(content, "Áudio", C.TRACK_TYPE_AUDIO, includeOff = false)
         addSection(content, "Legendas", C.TRACK_TYPE_TEXT, includeOff = true)
-        AlertDialog.Builder(context)
+
+        val dialog = AlertDialog.Builder(context)
             .setView(scroll)
             .setNegativeButton("Fechar", null)
             .create()
-            .also { dialog ->
-                dialog.setOnShowListener {
-                    dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-                    dialog.window?.setLayout(dp(760), (context.resources.displayMetrics.heightPixels * 0.82f).toInt())
-                }
-                dialog.show()
-            }
+        activeDialog = dialog
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialog.window?.setLayout(dp(760), (context.resources.displayMetrics.heightPixels * 0.82f).toInt())
+            content.getChildAt(1)?.requestFocus()
+        }
+        dialog.show()
     }
 
     private fun addSection(parent: LinearLayout, heading: String, type: Int, includeOff: Boolean) {
@@ -53,8 +56,7 @@ class TrackSelectionDialog(
         })
         val groups = player.currentTracks.groups.filter { it.type == type && it.isSupported }
         if (includeOff) {
-            val disabled = trackSelector.parameters.getTrackTypeDisabled(type)
-            addOption(parent, "Desativar legendas", disabled) {
+            addOption(parent, "Desativar legendas", false) {
                 trackSelector.parameters = trackSelector.buildUponParameters()
                     .clearOverridesOfType(type)
                     .setTrackTypeDisabled(type, true)
@@ -92,7 +94,7 @@ class TrackSelectionDialog(
             textSize = 14f
             isFocusable = true
             isFocusableInTouchMode = false
-            gravity = android.view.Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(18), dp(12), dp(18), dp(12))
             setOnFocusChangeListener { view, focused ->
                 view.animate().scaleX(if (focused) 1.03f else 1f)
@@ -100,18 +102,11 @@ class TrackSelectionDialog(
             }
             setOnClickListener {
                 action()
-                (parent.rootView as? View)?.let { root ->
-                    var current = root
-                    while (current.parent is View) current = current.parent as View
-                    (current as? android.view.ViewGroup)?.let { }
-                }
-                onSelectionChanged?.invoke()
+                activeDialog?.dismiss()
             }
         }
         parent.addView(option, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(7) })
     }
-
-    var onSelectionChanged: (() -> Unit)? = null
 
     private fun dp(value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()
