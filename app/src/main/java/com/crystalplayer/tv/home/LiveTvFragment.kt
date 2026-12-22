@@ -518,11 +518,13 @@ class LiveTvFragment : Fragment() {
         }
         override fun getItemCount() = items.size
         companion object {
-        private const val EPG_TTL_MS = 5 * 60 * 1000L
             private fun dpStatic(v: View, n: Int) = (n * v.resources.displayMetrics.density).toInt()
             private fun dpStatic(parent: ViewGroup, n: Int) = (n * parent.resources.displayMetrics.density).toInt()
         }
     }
 
-    companion object { private const val ALL_ID = "__all__" }
+    companion object {
+        private const val ALL_ID = "__all__"
+        private const val EPG_TTL_MS = 5 * 60 * 1000L
+    }
 }
