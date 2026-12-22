@@ -1,187 +1,139 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/top_bar_root"
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/crystalTopBarRoot"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@android:color/transparent"
+    android:layout_height="72dp"
+    android:background="@drawable/bg_crystal_topbar_overlay"
     android:clipChildren="false"
     android:clipToPadding="false"
-    android:paddingStart="36dp"
-    android:paddingTop="18dp"
-    android:paddingEnd="36dp"
-    android:paddingBottom="12dp">
+    android:elevation="12dp"
+    android:paddingHorizontal="24dp">
 
-    <!-- Cápsula central (sem logo à esquerda) -->
+    <View
+        android:id="@+id/bgBlurLayer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="@drawable/bg_crystal_topbar_overlay"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <LinearLayout
-        android:id="@+id/pill_container"
+        android:id="@+id/layoutBrand"
         android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:layout_gravity="center_horizontal"
-        android:background="@drawable/bg_top_pill_container"
-        android:clipChildren="false"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp">
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
-        <LinearLayout
-            android:id="@+id/nav_inicio"
+        <ImageView
+            android:id="@+id/ivCrystalLogo"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_crystal_logo" />
+
+        <TextView
+            android:id="@+id/tvCrystalBrand"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:background="@drawable/bg_nav_item_active"
-            android:clickable="false"
-            android:focusable="true"
-            android:focusableInTouchMode="false"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingEnd="20dp">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:letterSpacing="0.01"
+            android:text="Crystal Player"
+            android:textColor="#FFFFFF"
+            android:textSize="23sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_home"
-                android:tint="#FFFFFF" />
+    <LinearLayout
+        android:id="@+id/layoutNavCapsule"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:background="@drawable/bg_crystal_nav_glass"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="4dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/layoutBarRight"
+        app:layout_constraintStart_toEndOf="@id/layoutBrand"
+        app:layout_constraintTop_toTopOf="parent">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Inicio"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/navInicio"
+            style="@style/CrystalTopBarTab"
+            android:background="@drawable/bg_crystal_tab_active"
+            android:selected="true"
+            android:text="Início" />
 
-        <LinearLayout
-            android:id="@+id/nav_tv"
-            android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:layout_marginStart="8dp"
-            android:background="@android:color/transparent"
-            android:clickable="false"
-            android:focusable="true"
-            android:focusableInTouchMode="false"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp">
+        <View android:layout_width="1dp" android:layout_height="20dp" android:background="#26FFFFFF" />
 
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_tv"
-                android:tint="#DCE8F5" />
+        <TextView
+            android:id="@+id/navTv"
+            style="@style/CrystalTopBarTab"
+            android:text="TV" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Tv"
-                android:textColor="#DCE8F5"
-                android:textSize="15sp" />
-        </LinearLayout>
+        <View android:layout_width="1dp" android:layout_height="20dp" android:background="#26FFFFFF" />
 
-        <LinearLayout
-            android:id="@+id/nav_filmes"
-            android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:layout_marginStart="8dp"
-            android:background="@android:color/transparent"
-            android:clickable="false"
-            android:focusable="true"
-            android:focusableInTouchMode="false"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp">
+        <TextView
+            android:id="@+id/navFilmes"
+            style="@style/CrystalTopBarTab"
+            android:text="Filmes" />
 
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_movie"
-                android:tint="#DCE8F5" />
+        <View android:layout_width="1dp" android:layout_height="20dp" android:background="#26FFFFFF" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Filmes"
-                android:textColor="#DCE8F5"
-                android:textSize="15sp" />
-        </LinearLayout>
+        <TextView
+            android:id="@+id/navSeries"
+            style="@style/CrystalTopBarTab"
+            android:text="Séries" />
+    </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/nav_series"
-            android:layout_width="wrap_content"
-            android:layout_height="38dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="14dp"
-            android:background="@android:color/transparent"
-            android:clickable="false"
-            android:focusable="true"
-            android:focusableInTouchMode="false"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp">
-
-            <ImageView
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_series"
-                android:tint="#DCE8F5" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Series"
-                android:textColor="#DCE8F5"
-                android:textSize="15sp" />
-        </LinearLayout>
+    <LinearLayout
+        android:id="@+id/layoutBarRight"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
         <ImageButton
-            android:id="@+id/btn_search"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="@drawable/bg_circle_icon_btn"
-            android:clickable="false"
+            android:id="@+id/btnBarSearch"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_bar_icon_glass"
             android:contentDescription="Pesquisar"
             android:focusable="true"
-            android:focusableInTouchMode="false"
-            android:padding="8dp"
+            android:padding="10dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_search"
             android:tint="#FFFFFF" />
 
         <ImageButton
-            android:id="@+id/btn_profile"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_circle_icon_btn"
-            android:clickable="false"
-            android:contentDescription="Perfil"
+            android:id="@+id/btnBarProfile"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_bar_icon_glass"
+            android:contentDescription="Definições"
             android:focusable="true"
-            android:focusableInTouchMode="false"
-            android:padding="8dp"
+            android:padding="10dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_profile"
             android:tint="#FFFFFF" />
-    </LinearLayout>
 
-    <!-- Relógio à direita -->
-    <TextClock
-        android:id="@+id/tv_clock"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end|center_vertical"
-        android:format24Hour="HH:mm"
-        android:textColor="#FFFFFF"
-        android:textSize="18sp"
-        android:textStyle="bold" />
-</FrameLayout>
+        <TextClock
+            android:id="@+id/tvBarClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:format24Hour="HH:mm"
+            android:textColor="#F8FAFC"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>
