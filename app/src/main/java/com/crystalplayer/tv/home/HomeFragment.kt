@@ -5,7 +5,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -47,10 +46,58 @@ class HomeFragment : Fragment() {
             root = view.findViewById(R.id.hero_include),
             onWatch = { selected -> sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem) },
             onDetails = { selected ->
-                val item = sourceItems.firstOrNull { it.id == selected.id }
-                if (item != null) AlertDialog.Builder(requireContext()).setTitle(item.title)
-                    .setMessage(listOf(item.meta, item.ratings, item.synopsis).filter { it.isNotBlank() }.joinToString("\n\n"))
-                    .setPositiveButton("Fechar", null).show()
+                sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem)
+            },
+            onTrailerClick = {}
+rystalplayer.tv.home
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.crystalplayer.tv.R
+import com.crystalplayer.tv.ui.home.HeroBannerBinder
+import com.crystalplayer.tv.ui.home.HeroBannerItem
+import com.crystalplayer.tv.ui.home.SectionsAdapter
+import kotlinx.coroutines.launch
+
+class HomeFragment : Fragment() {
+    interface Host {
+        fun loadPosterImage(target: ImageView, url: String)
+        fun onOpenMediaItem(item: HomePosterItem)
+        fun provideHomeViewModel(): HomeViewModel
+    }
+
+    private var heroBinder: HeroBannerBinder? = null
+    private var heroItems: List<HeroBannerItem> = emptyList()
+    private var sourceItems: List<HomePosterItem> = emptyList()
+    private lateinit var rowsRecycler: RecyclerView
+    private var lastFeedSignature: Int? = null
+    private var lastHeroSignature: String? = null
+    private var lastCatalogNotice: String? = null
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(R.layout.fragment_home, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val host = parentFragment as? Host ?: activity as? Host
+            ?: error("Activity ou parentFragment tem de implementar HomeFragment.Host")
+        rowsRecycler = view.findViewById(R.id.rv_home_rows)
+        rowsRecycler.layoutManager = LinearLayoutManager(requireContext())
+
+        heroBinder = HeroBannerBinder(
+            root = view.findViewById(R.id.hero_include),
+            onWatch = { selected -> sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem) },
+            onDetails = { selected ->
+                sourceItems.firstOrNull { it.id == selected.id }?.let(host::onOpenMediaItem)
             },
             onTrailerClick = { selected ->
                 val item = sourceItems.firstOrNull { it.id == selected.id }
@@ -120,7 +167,7 @@ class HomeFragment : Fragment() {
         genres = "", quality = "", audio = "",
         tmdbRating = item.ratings.takeIf { it.contains("TMDB", true) },
         imdbRating = item.ratings.takeIf { it.contains("IMDb", true) },
-        scorePercent = item.ratings.takeIf { it.contains("%") }, synopsis = item.synopsis
+        scorePercent = item.ratings.takeIf { it.contains("%") }, synopsis = item.synopsis, trailerSource = item.trailerSource
     )
 
     private fun submitRows(
