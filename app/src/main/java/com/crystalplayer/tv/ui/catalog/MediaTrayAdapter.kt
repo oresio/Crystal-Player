@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
@@ -20,11 +21,26 @@ class MediaTrayAdapter(
 ) : RecyclerView.Adapter<MediaTrayAdapter.CardVH>() {
     private val items = mutableListOf<MediaCatalogItem>()
 
+    init {
+        setHasStableIds(true)
+    }
+
     fun submitList(list: List<MediaCatalogItem>) {
+        if (items == list) return
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = items.size
+            override fun getNewListSize() = list.size
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                items[oldItemPosition].id == list[newItemPosition].id
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                items[oldItemPosition] == list[newItemPosition]
+        })
         items.clear()
         items.addAll(list)
-        notifyDataSetChanged()
+        diff.dispatchUpdatesTo(this)
     }
+
+    override fun getItemId(position: Int): Long = items[position].id.hashCode().toLong()
 
     fun refreshEpg() = notifyItemRangeChanged(0, itemCount, PAYLOAD_EPG)
 
