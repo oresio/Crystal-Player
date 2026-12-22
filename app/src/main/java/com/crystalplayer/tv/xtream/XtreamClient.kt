@@ -110,7 +110,7 @@ class XtreamClient(
 
     suspend fun fetchVodStreams(c: XtreamCredentials) = mapCatalog("get_vod_streams", fetchArray(c.playerApiUrl("get_vod_streams"), "get_vod_streams")) { o ->
         val id = o.optInt("stream_id", -1)
-        if (id <= 0) return@mapNotNull null
+        if (id <= 0) return@mapCatalog null
         val ext = o.optString("container_extension").ifBlank { "mp4" }
             .filter { it.isLetterOrDigit() }.ifBlank { "mp4" }
         MediaCatalogItem(
@@ -163,7 +163,7 @@ class XtreamClient(
 
     suspend fun fetchSeries(c: XtreamCredentials) = mapCatalog("get_series", fetchArray(c.playerApiUrl("get_series"), "get_series")) { o ->
         val id = o.optInt("series_id", -1)
-        if (id <= 0) return@mapNotNull null
+        if (id <= 0) return@mapCatalog null
         MediaCatalogItem(
             "series_$id", id, MediaKind.SERIES,
             o.optString("name").ifBlank { "Série $id" },
