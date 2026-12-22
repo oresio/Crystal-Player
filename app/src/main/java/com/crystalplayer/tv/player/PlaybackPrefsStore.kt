@@ -69,4 +69,8 @@ class PlaybackPrefsStore(context: Context) {
     fun clearResumePosition(mediaKey: String) {
         if (mediaKey.isNotBlank()) positions.edit().remove("pos_$mediaKey").apply()
     }
+
+    fun clearAllResumePositions() {
+        positions.edit().clear().apply()
+    }
 }
