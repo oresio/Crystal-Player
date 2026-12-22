@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import android.widget.ImageView
@@ -25,6 +26,7 @@ import com.crystalplayer.tv.data.xtream.XtreamSeriesInfoSource
 import com.crystalplayer.tv.ui.player.CrystalPlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 class SeriesDetailsActivity : AppCompatActivity() {
     private val source = XtreamSeriesInfoSource()
@@ -55,7 +57,7 @@ class SeriesDetailsActivity : AppCompatActivity() {
         retryButton = findViewById(R.id.btnRetrySeries)
         seasonsView = findViewById(R.id.rvSeasons)
         episodesView = findViewById(R.id.rvEpisodes)
-        seasonsView.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        seasonsView.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         episodesView.layoutManager = LinearLayoutManager(this)
         retryButton.setOnClickListener { loadSeries() }
         loadSeries()
@@ -68,7 +70,7 @@ class SeriesDetailsActivity : AppCompatActivity() {
             return
         }
         showState("A carregar temporadas e episódios…", loading = true)
-        lifecycleScope.launchWhenStarted {
+        lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 source.fetchSeriesInfo(creds, seriesId, fallbackTitle, fallbackBackdrop, fallbackPoster)
             }
