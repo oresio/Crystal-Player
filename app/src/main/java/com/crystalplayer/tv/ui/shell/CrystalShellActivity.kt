@@ -194,10 +194,12 @@ class CrystalShellActivity : AppCompatActivity() {
             if (creds == null) {
                 catalogStatus.text = "Adiciona as credenciais Xtream para carregar os canais e conteúdos."
                 catalogStatus.visibility = View.VISIBLE
+                updateTrayFocusTargets()
                 return@launch
             }
             catalogStatus.text = "A carregar LIVE, Filmes e Séries..."
             catalogStatus.visibility = View.VISIBLE
+            updateTrayFocusTargets()
             val authenticated = try {
                 xtreamClient.authenticate(creds)
             } catch (cancelled: CancellationException) {
@@ -331,6 +333,13 @@ class CrystalShellActivity : AppCompatActivity() {
         for (index in 0 until trayRecycler.childCount) {
             trayRecycler.getChildAt(index).nextFocusUpId = targetId
         }
+        val downTarget = if (catalogItems.isEmpty() && catalogStatus.visibility == View.VISIBLE) {
+            catalogStatus.id
+        } else {
+            trayRecycler.id
+        }
+        heroWatch.nextFocusDownId = downTarget
+        heroDetails.nextFocusDownId = downTarget
     }
 
     private fun renderCatalogSection() {
