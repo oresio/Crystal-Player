@@ -154,7 +154,6 @@ class CrystalShellActivity : AppCompatActivity() {
             onRetry = ::loadXtreamCatalog,
             onBoundaryFocus = ::onSectionBoundaryFocus
         )
-        trayRecycler.setRecycledViewPool(sharedPool)
         trayRecycler.adapter = sectionsAdapter
     }
 
