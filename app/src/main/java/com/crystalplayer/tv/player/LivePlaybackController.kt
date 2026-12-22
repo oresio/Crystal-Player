@@ -154,8 +154,10 @@ class LivePlaybackController(
         channelList.post {
             val position = currentIndex.coerceAtLeast(0)
             channelList.scrollToPosition(position)
-            channelList.findViewHolderForAdapterPosition(position)?.itemView?.requestFocus()
-                ?: channelList.requestFocus()
+            channelList.post {
+                channelList.findViewHolderForAdapterPosition(position)?.itemView?.requestFocus()
+                    ?: channelList.requestFocus()
+            }
         }
     }
 
