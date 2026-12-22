@@ -19,11 +19,18 @@ class XtreamClient(
         val authUrl = creds.baseUrl() + "/player_api.php?username=" + enc(creds.username) + "&password=" + enc(creds.password)
         val conn = open(authUrl)
         try {
-            if (conn.responseCode !in 200..299) return@withContext false
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
+                throw XtreamHttpException(code, detail?.take(240).orEmpty())
+            }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            JSONObject(body).optJSONObject("user_info")?.optInt("auth", 0) == 1
-        } catch (_: Exception) {
-            false
+            val payload = try {
+                JSONObject(body)
+            } catch (error: org.json.JSONException) {
+                throw XtreamParseException("Resposta de autenticação Xtream inválida.", error)
+            }
+            payload.optJSONObject("user_info")?.optInt("auth", 0) == 1
         } finally {
             conn.disconnect()
         }
