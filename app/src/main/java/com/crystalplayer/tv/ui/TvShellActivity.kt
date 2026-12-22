@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.bumptech.glide.Glide
 import com.crystalplayer.tv.BuildConfig
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.data.OmdbClient
@@ -98,8 +99,18 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
     }
 
     override fun loadPosterImage(target: ImageView, url: String) {
-        // Substituir por Glide / Coil / Picasso no projeto
-        target.tag = url
+        val imageUrl = url.trim()
+        if (imageUrl.isBlank()) {
+            Glide.with(target).clear(target)
+            target.setImageDrawable(null)
+            target.visibility = ImageView.INVISIBLE
+            return
+        }
+        target.visibility = ImageView.VISIBLE
+        Glide.with(target)
+            .load(imageUrl)
+            .centerCrop()
+            .into(target)
     }
 
     override fun onOpenMediaItem(item: HomePosterItem) {
