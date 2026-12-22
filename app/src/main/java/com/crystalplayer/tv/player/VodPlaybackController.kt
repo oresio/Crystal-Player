@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.TimeBar
 import com.crystalplayer.tv.R
 import com.crystalplayer.tv.xtream.MediaCatalogItem
@@ -38,10 +39,11 @@ class VodPlaybackController(
     private val rewind = overlayRoot.findViewById<TextView?>(R.id.btnRew10)
     private val forward = overlayRoot.findViewById<TextView?>(R.id.btnFwd10)
     private val back = overlayRoot.findViewById<ImageButton?>(R.id.btnBack)
-    private val timeBar = overlayRoot.findViewById<TimeBar?>(R.id.vodTimeBar)
+    private val tracks = overlayRoot.findViewById<View?>(R.id.btnVodTracks)
+    private val timeBar = overlayRoot.findViewById<DefaultTimeBar?>(R.id.vodTimeBar)
 
     init {
-        listOfNotNull<View>(playPause, rewind, forward, back).forEach { control ->
+        listOfNotNull<View>(playPause, rewind, forward, back, tracks).forEach { control ->
             control.setOnFocusChangeListener { view, focused ->
                 view.animate().scaleX(if (focused) 1.05f else 1f)
                     .scaleY(if (focused) 1.05f else 1f)
@@ -52,6 +54,9 @@ class VodPlaybackController(
         rewind?.setOnClickListener { seekBy(-10_000L) }
         forward?.setOnClickListener { seekBy(10_000L) }
         back?.setOnClickListener { saveAndExit() }
+        tracks?.setOnClickListener {
+            player?.let { active -> TrackSelectionDialog(context, active, trackSelector).show() }
+        }
         overlayRoot.findViewById<View?>(R.id.btnPrev)?.setOnClickListener { seekBy(-30_000L) }
         overlayRoot.findViewById<View?>(R.id.btnNext)?.setOnClickListener { seekBy(30_000L) }
         timeBar?.addListener(object : TimeBar.OnScrubListener {
@@ -68,6 +73,11 @@ class VodPlaybackController(
         persistProgress()
         currentItem = item
         title?.text = item.title
+        overlayRoot.findViewById<android.widget.ImageView?>(R.id.ivArtwork)?.let { artwork ->
+            com.bumptech.glide.Glide.with(artwork).clear(artwork)
+            val art = item.posterPortraitUrl ?: item.backdropLandscapeUrl
+            if (!art.isNullOrBlank()) com.bumptech.glide.Glide.with(artwork).load(art).into(artwork)
+        }
         subtitle?.text = episodeSubtitle ?: item.year ?: item.genres.orEmpty()
         subtitle?.visibility = if (subtitle?.text.isNullOrBlank()) View.GONE else View.VISIBLE
         val exo = ensurePlayer()
