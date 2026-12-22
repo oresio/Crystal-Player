@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.lifecycle.lifecycleScope
@@ -28,6 +29,8 @@ import com.crystalplayer.tv.ui.catalog.MediaTrayAdapter
 import com.crystalplayer.tv.xtream.MediaCatalogItem
 import com.crystalplayer.tv.xtream.MediaKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -36,6 +39,9 @@ class CrystalShellActivity : AppCompatActivity() {
     private lateinit var trayAdapter: MediaTrayAdapter
     private var focusedItem: MediaCatalogItem? = null
     private var catalogItems: List<MediaCatalogItem> = emptyList()
+    private var allCatalogItems: List<MediaCatalogItem> = emptyList()
+    private var selectedSection: Int = 0
+    private lateinit var catalogStatus: TextView
     private var focusedCardView: View? = null
     private var liveController: LivePlaybackController? = null
     private var liveLayer: FrameLayout? = null
@@ -55,6 +61,7 @@ class CrystalShellActivity : AppCompatActivity() {
         heroController.bind(HeroBannerUiModel("initial", getString(R.string.app_name), backdropLandscapeUrl = null))
         findViewById<View>(R.id.navHome).requestFocus()
         loadCachedEpg()
+        loadXtreamCatalog()
     }
 
     private fun setupNavigation() {
@@ -84,22 +91,98 @@ class CrystalShellActivity : AppCompatActivity() {
 
     private fun setupTray() {
         val container = findViewById<FrameLayout>(R.id.shellTrayContainer)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            clipChildren = false
+            clipToPadding = false
+        }
+        val heading = TextView(this).apply {
+            text = "Mais Vistos"
+            setTextColor(getColor(R.color.crystal_text_primary))
+            textSize = 19f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(4.dp(), 0, 0, 6.dp())
+            isFocusable = false
+        }
+        catalogStatus = TextView(this).apply {
+            setTextColor(getColor(R.color.crystal_text_secondary))
+            textSize = 13f
+            setPadding(4.dp(), 2.dp(), 4.dp(), 8.dp())
+            visibility = View.GONE
+            isFocusable = false
+        }
         val recycler = RecyclerView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp())
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 150.dp())
             layoutManager = LinearLayoutManager(this@CrystalShellActivity, RecyclerView.HORIZONTAL, false)
             clipChildren = false
             clipToPadding = false
-            setPadding(4.dp(), 4.dp(), 4.dp(), 8.dp())
+            setPadding(4.dp(), 4.dp(), 4.dp(), 10.dp())
             isFocusable = false
         }
         trayAdapter = MediaTrayAdapter({ item -> focusedCardView = recycler.findFocus() ?: focusedCardView; bindHeroFromItem(item) }, ::onItemPlay, ::epgForItem)
         recycler.adapter = trayAdapter
-        container.addView(recycler)
+        content.addView(heading)
+        content.addView(catalogStatus)
+        content.addView(recycler)
+        container.addView(content)
     }
 
     fun submitCatalogItems(items: List<MediaCatalogItem>) {
-        catalogItems = items.toList()
-        trayAdapter.submitList(items)
+        allCatalogItems = items.distinctBy { it.id }
+        renderCatalogSection()
+    }
+
+    private fun loadXtreamCatalog() {
+        lifecycleScope.launch {
+            val creds = runCatching { withContext(Dispatchers.IO) { credentialsStore.read() } }.getOrNull()
+            if (creds == null) {
+                catalogStatus.text = "Adiciona as credenciais Xtream para carregar os canais e conteúdos."
+                catalogStatus.visibility = View.VISIBLE
+                return@launch
+            }
+            catalogStatus.text = "A carregar catálogo Xtream..."
+            catalogStatus.visibility = View.VISIBLE
+            val result = runCatching {
+                if (!xtreamClient.authenticate(creds)) throw IllegalStateException("Credenciais Xtream inválidas.")
+                coroutineScope {
+                    val live = async(Dispatchers.IO) { xtreamClient.fetchLiveStreams(creds) }
+                    val vod = async(Dispatchers.IO) { xtreamClient.fetchVodStreams(creds) }
+                    val series = async(Dispatchers.IO) { xtreamClient.fetchSeries(creds) }
+                    live.await() + vod.await() + series.await()
+                }
+            }
+            result.onSuccess { items ->
+                allCatalogItems = items.distinctBy { it.id }
+                renderCatalogSection()
+                if (items.isEmpty()) {
+                    catalogStatus.text = "A conta ligou, mas não devolveu canais, filmes ou séries."
+                    catalogStatus.visibility = View.VISIBLE
+                } else {
+                    catalogStatus.visibility = View.GONE
+                    if (focusedItem == null) items.firstOrNull()?.let(::bindHeroFromItem)
+                }
+            }.onFailure { error ->
+                catalogStatus.text = error.message?.takeIf { it.isNotBlank() }
+                    ?: "Não foi possível carregar o catálogo. Verifica a ligação e tenta novamente."
+                catalogStatus.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    private fun renderCatalogSection() {
+        val filtered = when (selectedSection) {
+            1 -> allCatalogItems.filter { it.kind == MediaKind.LIVE }
+            2 -> allCatalogItems.filter { it.kind == MediaKind.VOD }
+            3 -> allCatalogItems.filter { it.kind == MediaKind.SERIES }
+            else -> allCatalogItems
+        }
+        catalogItems = filtered
+        trayAdapter.submitList(filtered)
+        if (filtered.isEmpty() && allCatalogItems.isNotEmpty()) {
+            catalogStatus.text = "Não existem itens nesta secção."
+            catalogStatus.visibility = View.VISIBLE
+        }
     }
 
     private fun loadCachedEpg() {
@@ -151,7 +234,7 @@ class CrystalShellActivity : AppCompatActivity() {
     private fun openVodPlayer(item: MediaCatalogItem, episodeSubtitle: String? = null) {
         closeLivePlayer()
         closeVodPlayer()
-        val root = findViewById<FrameLayout>(R.id.shellRoot)
+        val root = findViewById<ViewGroup>(R.id.shellRoot)
         val layer = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(-1, -1)
             isFocusable = true
@@ -322,7 +405,8 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private fun onSectionSelected(index: Int) {
-        /* Xtream catalog section binding remains a separate data-flow step. */
+        selectedSection = index
+        renderCatalogSection()
     }
 
     private fun Int.dp() = (this * resources.displayMetrics.density).toInt()
