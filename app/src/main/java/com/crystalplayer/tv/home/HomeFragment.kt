@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.appcompat.app.AlertDialog
-import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -29,7 +28,6 @@ class HomeFragment : Fragment() {
     private var heroItems: List<HeroBannerItem> = emptyList()
     private var sourceItems: List<HomePosterItem> = emptyList()
     private lateinit var rowsRecycler: RecyclerView
-    private lateinit var scrollView: NestedScrollView
     private var lastFeedSignature: Int? = null
     private var lastHeroSignature: String? = null
     private var lastCatalogNotice: String? = null
@@ -41,7 +39,6 @@ class HomeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val host = parentFragment as? Host ?: activity as? Host
             ?: error("Activity ou parentFragment tem de implementar HomeFragment.Host")
-        scrollView = view.findViewById(R.id.home_scroll)
         rowsRecycler = view.findViewById(R.id.rv_home_rows)
         rowsRecycler.layoutManager = LinearLayoutManager(requireContext())
 
@@ -86,13 +83,20 @@ class HomeFragment : Fragment() {
                         feed.xtreamRecentMovies.map { it.id }, feed.xtreamRecentSeries.map { it.id }).hashCode()
                     if (signature != lastFeedSignature) {
                         lastFeedSignature = signature
-                        val candidates = (feed.tmdbTopMovies + feed.tmdbTopSeries +
-                            feed.xtreamRecentMovies + feed.xtreamRecentSeries + feed.continueWatching)
+                        val sections = buildHomeSections(
+                            movies = feed.xtreamRecentMovies,
+                            series = feed.xtreamRecentSeries,
+                            trendingMoviesTmdb = feed.tmdbTopMovies,
+                            trendingSeriesTmdb = feed.tmdbTopSeries,
+                            limitPerRow = 20
+                        )
+                        val candidates = (sections.trendingMoviesInList + sections.trendingSeriesInList +
+                            sections.latestMoviesInList + sections.latestSeriesInList)
                             .distinctBy { it.id }.take(5)
                         sourceItems = candidates
                         heroItems = candidates.map(::toHeroBannerItem)
                         heroBinder?.bind(heroItems)
-                        submitRows(feed, host) { item ->
+                        submitRows(sections, host) { item ->
                             viewModel.onPosterFocused(item)
                             val index = sourceItems.indexOfFirst { it.id == item.id }
                             if (index >= 0) heroBinder?.showIndex(index)
@@ -118,13 +122,16 @@ class HomeFragment : Fragment() {
         scorePercent = item.ratings.takeIf { it.contains("%") }, synopsis = item.synopsis
     )
 
-    private fun submitRows(feed: HomeFeedData, host: Host, onFocused: (HomePosterItem) -> Unit) {
+    private fun submitRows(
+        sections: HomeSectionsModel,
+        host: Host,
+        onFocused: (HomePosterItem) -> Unit
+    ) {
         val rows = listOf(
-            HomeRow(HomeRowType.CONTINUE_WATCHING, "Continuar a ver", feed.continueWatching),
-            HomeRow(HomeRowType.TMDB_TOP_MOVIES, "Mais vistos no TMDB • Filmes", feed.tmdbTopMovies),
-            HomeRow(HomeRowType.TMDB_TOP_SERIES, "Mais vistos no TMDB • Séries", feed.tmdbTopSeries),
-            HomeRow(HomeRowType.IPTV_RECENT_MOVIES, "Filmes recentes (Xtream)", feed.xtreamRecentMovies),
-            HomeRow(HomeRowType.IPTV_RECENT_SERIES, "Séries recentes (Xtream)", feed.xtreamRecentSeries)
+            HomeRow(HomeRowType.TMDB_TOP_MOVIES, "Filmes mais vistos da semana", sections.trendingMoviesInList),
+            HomeRow(HomeRowType.TMDB_TOP_SERIES, "Séries mais vistas da semana", sections.trendingSeriesInList),
+            HomeRow(HomeRowType.IPTV_RECENT_MOVIES, "Últimos filmes adicionados", sections.latestMoviesInList),
+            HomeRow(HomeRowType.IPTV_RECENT_SERIES, "Últimas séries adicionadas", sections.latestSeriesInList)
         ).filter { it.items.isNotEmpty() }
         rowsRecycler.adapter = HomeRowsAdapter(rows, host::loadPosterImage, onFocused, host::onOpenMediaItem)
     }
