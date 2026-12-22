@@ -87,8 +87,8 @@ class MoviesFragment : Fragment() {
                         category.id to posters.filter { it.source.categoryId == category.id }
                     }
                     val dailyOrder = result.dailyTrending.mapNotNull { it.tmdbId?.toIntOrNull() }
-                    val continueIds = result.continueWatching.map { it.id }
-                    val recentIds = allMovies.map { it.id }
+                    val continueIds = result.continueWatching.map { it.id.removePrefix("xtream_vod_") }
+                    val recentIds = allMovies.map { it.id.removePrefix("xtream_vod_") }
                     val rows = MoviesFeedBuilder.build(
                         allMovies = posters,
                         categories = categoryRows.map { it.id to it.name },
