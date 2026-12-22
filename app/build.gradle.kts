@@ -6,10 +6,9 @@ plugins {
 }
 
 fun propOrEnv(name: String): String =
-    providers.gradleProperty(name)
-        .orElse(providers.environmentVariable(name))
-        .orElse("")
-        .get()
+    providers.gradleProperty(name).orNull?.trim()
+        ?: System.getenv(name)?.trim()
+        ?: ""
 
 fun buildConfigString(value: String): String {
     val escaped = value
@@ -19,16 +18,16 @@ fun buildConfigString(value: String): String {
 }
 
 val keystorePath = propOrEnv("CRYSTAL_KEYSTORE_PATH")
-val keystorePassword = propOrEnv("KEYSTORE_PASSWORD")
-val keyAlias = propOrEnv("KEY_ALIAS")
-val keyPassword = propOrEnv("KEY_PASSWORD")
+val storePasswordVal = propOrEnv("KEYSTORE_PASSWORD")
+val keyAliasVal = propOrEnv("KEY_ALIAS")
+val keyPasswordVal = propOrEnv("KEY_PASSWORD")
 
-val keystoreFile = keystorePath.takeIf { it.isNotBlank() }?.let { file(it) }
+val keystoreFile = keystorePath.takeIf { it.isNotEmpty() }?.let { file(it) }
 val hasReleaseSigning =
     keystoreFile?.exists() == true &&
-        keystorePassword.isNotBlank() &&
-        keyAlias.isNotBlank() &&
-        keyPassword.isNotBlank()
+        storePasswordVal.isNotEmpty() &&
+        keyAliasVal.isNotEmpty() &&
+        keyPasswordVal.isNotEmpty()
 
 android {
     namespace = "com.crystalplayer.tv"
@@ -65,25 +64,26 @@ android {
 
     signingConfigs {
         if (hasReleaseSigning) {
-            create("release") {
-                storeFile = requireNotNull(keystoreFile)
-                storePassword = keystorePassword
-                this.keyAlias = keyAlias
-                this.keyPassword = keyPassword
-                enableV1Signing = true
-                enableV2Signing = true
-            }
+            val releaseConfig = maybeCreate("release")
+            releaseConfig.storeFile = keystoreFile
+            releaseConfig.storePassword = storePasswordVal
+            releaseConfig.keyAlias = keyAliasVal
+            releaseConfig.keyPassword = keyPasswordVal
+            releaseConfig.enableV1Signing = true
+            releaseConfig.enableV2Signing = true
         }
     }
 
     buildTypes {
-        release {
+        getByName("release") {
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfigs.findByName("release")?.let { signingConfig = it }
+            signingConfigs.findByName("release")?.let { releaseConfig ->
+                signingConfig = releaseConfig
+            }
         }
     }
 
