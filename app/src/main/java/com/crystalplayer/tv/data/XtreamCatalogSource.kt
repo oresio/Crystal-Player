@@ -11,6 +11,7 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 data class XtreamCredentials(val baseUrl: String, val username: String, val password: String)
+data class XtreamCatalogCategory(val id: String, val name: String)
 
 sealed class XtreamResult<out T> {
     data class Success<T>(val data: T) : XtreamResult<T>()
@@ -52,6 +53,16 @@ class XtreamCatalogSource(
 
     private data class CachedEpg(val expiresAt: Long, val result: XtreamResult<List<XtreamEpgItem>>)
     private val epgCache = ConcurrentHashMap<String, CachedEpg>()
+
+    suspend fun getCategoriesResult(series: Boolean): XtreamResult<List<XtreamCatalogCategory>> = withContext(Dispatchers.IO) {
+        when (val response = fetchArray(if (series) "get_series_categories" else "get_vod_categories")) {
+            is XtreamResult.Success -> XtreamResult.Success(response.data.toJsonObjects().mapNotNull { obj ->
+                val id = obj.optString("category_id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                XtreamCatalogCategory(id, obj.optString("category_name").ifBlank { "Categoria $id" })
+            })
+            else -> response.castFailure()
+        }
+    }
 
     override suspend fun getRecentMovies(limit: Int): List<HomePosterItem> =
         when (val result = getRecentMoviesResult(limit)) {
@@ -95,6 +106,7 @@ class XtreamCatalogSource(
                                 tmdbId = obj.optString("tmdb_id").takeIf { it.isNotBlank() && it != "0" && it != "null" },
                                 year = obj.optString("year").takeIf { it.isNotBlank() && it != "null" },
                                 addedTimestampSec = addedTimestamp,
+                                categoryId = obj.optString("category_id").takeIf { it.isNotBlank() && it != "null" },
                                 streamUrl = "$root/movie/${enc(creds.username)}/${enc(creds.password)}/$streamId.$ext"
                             )
                         }
@@ -131,7 +143,8 @@ class XtreamCatalogSource(
                                 synopsis = obj.optString("plot"),
                                 tmdbId = obj.optString("tmdb_id").takeIf { it.isNotBlank() && it != "0" && it != "null" },
                                 year = obj.optString("releaseDate").take(4).takeIf { it.isNotBlank() },
-                                addedTimestampSec = addedTimestamp
+                                addedTimestampSec = addedTimestamp,
+                                categoryId = obj.optString("category_id").takeIf { it.isNotBlank() && it != "null" }
                             )
                         }
                     XtreamResult.Success(items)
