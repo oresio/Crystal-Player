@@ -24,6 +24,7 @@ import com.crystalplayer.tv.data.xtream.XtreamLiveEpgSource
 import com.crystalplayer.tv.data.xtream.XtreamLiveResult
 import com.crystalplayer.tv.data.xtream.LiveChannelsSession
 import com.crystalplayer.tv.data.WatchProgressStore
+import com.crystalplayer.tv.home.LiveTvFragment
 import com.crystalplayer.tv.home.HomeFragment
 import com.crystalplayer.tv.home.HomePosterItem
 import com.crystalplayer.tv.home.HomeRepository
@@ -89,7 +90,7 @@ class TvShellActivity : AppCompatActivity(), HomeFragment.Host {
             onTabSelected = { tab ->
                 when (tab) {
                     CrystalTopBarView.Tab.INICIO -> showFragment(HomeFragment())
-                    CrystalTopBarView.Tab.TV -> openLiveTv()
+                    CrystalTopBarView.Tab.TV -> showFragment(LiveTvFragment())
                     CrystalTopBarView.Tab.FILMES -> Unit
                     CrystalTopBarView.Tab.SERIES -> Unit
                 }
