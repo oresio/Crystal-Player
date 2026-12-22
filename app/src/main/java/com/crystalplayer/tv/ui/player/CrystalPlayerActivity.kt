@@ -26,7 +26,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
 import com.crystalplayer.tv.R
+import com.crystalplayer.tv.data.WatchProgressStore
+import com.crystalplayer.tv.home.HomePosterItem
+import com.crystalplayer.tv.player.WatchProgressTracker
 import java.util.Date
 import java.util.Locale
 import java.text.SimpleDateFormat
@@ -69,6 +73,9 @@ class CrystalPlayerActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var isLiveTv = false
     private var channels: List<LiveChannelItem> = emptyList()
+    private var contentId: String = ""
+    private var resumePositionMs: Long = 0L
+    private var progressTracker: WatchProgressTracker? = null
 
     private val hideHudRunnable = Runnable {
         if (!isChannelDrawerOpen() && !isTracksDrawerOpen()) hudOverlay.visibility = View.GONE
@@ -86,6 +93,8 @@ class CrystalPlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_crystal_player)
         isLiveTv = intent.getBooleanExtra(EXTRA_IS_LIVE, false)
+        contentId = intent.getStringExtra(EXTRA_CONTENT_ID).orEmpty()
+        resumePositionMs = intent.getLongExtra(EXTRA_RESUME_POSITION_MS, 0L).coerceAtLeast(0L)
         val streamUrl = intent.getStringExtra(EXTRA_STREAM_URL).orEmpty()
         bindViews()
         setupPlayer(streamUrl)
@@ -120,13 +129,52 @@ class CrystalPlayerActivity : AppCompatActivity() {
         if (streamUrl.isNotBlank()) {
             player.setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
             player.prepare()
+            applyInitialResumePosition()
             player.playWhenReady = true
         }
+        if (!isLiveTv && contentId.isNotBlank()) {
+            val item = HomePosterItem(
+                id = contentId,
+                title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
+                posterUrl = intent.getStringExtra(EXTRA_ARTWORK_URL).orEmpty(),
+                streamUrl = streamUrl
+            )
+            progressTracker = WatchProgressTracker(
+                store = WatchProgressStore(applicationContext),
+                item = item,
+                playerProvider = { if (::player.isInitialized) player else null },
+                intervalMs = 15_000L
+            )
+        }
+    }
+
+    private fun applyInitialResumePosition() {
+        if (isLiveTv) return
+        if (resumePositionMs > 0L) player.seekTo(resumePositionMs)
+    }
+
+    private fun persistWatchProgress() {
+        if (isLiveTv || contentId.isBlank()) return
+        progressTracker?.saveNow()
+    }
+
+    private fun loadImage(target: ImageView, url: String?, hideWhenEmpty: Boolean = false) {
+        val cleanUrl = url?.trim().orEmpty()
+        if (cleanUrl.isEmpty()) {
+            Glide.with(target).clear(target)
+            target.setImageDrawable(null)
+            target.visibility = if (hideWhenEmpty) View.GONE else View.INVISIBLE
+            return
+        }
+        target.visibility = View.VISIBLE
+        Glide.with(target).load(cleanUrl).into(target)
     }
 
     private fun setupHud(title: String, metaOrEpg: String) {
         tvTitle.text = title
         tvMetaOrEpg.text = metaOrEpg
+        loadImage(ivClearLogo, intent.getStringExtra(EXTRA_CLEAR_LOGO_URL), hideWhenEmpty = true)
+        loadImage(ivArtworkOrChannelLogo, intent.getStringExtra(EXTRA_ARTWORK_URL))
         if (isLiveTv) {
             tvBadgeLive.visibility = View.VISIBLE
             vodControlsRow.visibility = View.GONE
@@ -176,11 +224,14 @@ class CrystalPlayerActivity : AppCompatActivity() {
         channels = items
         rvChannels.adapter = ChannelAdapter(items) { channel ->
             isLiveTv = true
+            progressTracker?.stopAndSave()
+            progressTracker = null
             tvBadgeLive.visibility = View.VISIBLE
             vodControlsRow.visibility = View.GONE
             seekBar.isEnabled = false
             tvTitle.text = channel.name
             tvMetaOrEpg.text = "${channel.epgTitle} · ${channel.epgRange}"
+            loadImage(ivArtworkOrChannelLogo, channel.logoUrl)
             player.setMediaItem(MediaItem.fromUri(Uri.parse(channel.streamUrl)))
             player.prepare()
             player.playWhenReady = true
@@ -280,10 +331,20 @@ class CrystalPlayerActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    override fun onStart() { super.onStart(); handler.post(tickRunnable) }
+    override fun onStart() {
+        super.onStart()
+        handler.post(tickRunnable)
+        if (!isLiveTv) progressTracker?.start()
+    }
     override fun onStop() {
-        handler.removeCallbacks(tickRunnable); handler.removeCallbacks(hideHudRunnable)
-        player.pause(); super.onStop()
+        handler.removeCallbacks(tickRunnable)
+        handler.removeCallbacks(hideHudRunnable)
+        if (!isLiveTv) {
+            progressTracker?.stopAndSave()
+            persistWatchProgress()
+        }
+        player.pause()
+        super.onStop()
     }
     override fun onDestroy() { playerView.player = null; player.release(); super.onDestroy() }
 
@@ -292,6 +353,10 @@ class CrystalPlayerActivity : AppCompatActivity() {
         const val EXTRA_STREAM_URL = "extra_stream_url"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_META_OR_EPG = "extra_meta_or_epg"
+        const val EXTRA_CONTENT_ID = "extra_content_id"
+        const val EXTRA_CLEAR_LOGO_URL = "extra_clear_logo_url"
+        const val EXTRA_ARTWORK_URL = "extra_artwork_url"
+        const val EXTRA_RESUME_POSITION_MS = "extra_resume_position_ms"
     }
 }
 
@@ -305,6 +370,7 @@ private class ChannelAdapter(
         val epg: TextView = view.findViewById(R.id.tvChEpg)
         val range: TextView = view.findViewById(R.id.tvChRange)
         val progress: ProgressBar = view.findViewById(R.id.pbChEpg)
+        val logo: ImageView = view.findViewById(R.id.ivChLogo)
     }
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         VH(LayoutInflater.from(parent.context).inflate(R.layout.item_live_channel_epg, parent, false))
@@ -315,7 +381,19 @@ private class ChannelAdapter(
         holder.epg.text = item.epgTitle
         holder.range.text = item.epgRange
         holder.progress.progress = item.epgProgress.coerceIn(0, 100)
+        loadChannelLogo(holder.logo, item.logoUrl)
         holder.itemView.setOnClickListener { onClick(item) }
+    }
+    private fun loadChannelLogo(target: ImageView, url: String?) {
+        val cleanUrl = url?.trim().orEmpty()
+        if (cleanUrl.isEmpty()) {
+            Glide.with(target).clear(target)
+            target.setImageDrawable(null)
+            target.visibility = View.INVISIBLE
+        } else {
+            target.visibility = View.VISIBLE
+            Glide.with(target).load(cleanUrl).into(target)
+        }
     }
     override fun getItemCount() = items.size
 }
