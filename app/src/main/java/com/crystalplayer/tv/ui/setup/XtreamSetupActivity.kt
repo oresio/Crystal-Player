@@ -50,9 +50,56 @@ class XtreamSetupActivity : AppCompatActivity() {
             }
 
             tvError.visibility = View.GONE
-            store.save(XtreamCredentials(server, user, pass))
-            startActivity(Intent(this, TvShellActivity::class.java))
-            finish()
+            btnSave.isEnabled = false
+            btnSave.text = "A validar..."
+
+            validateXtream(server, user, pass) { valid, error ->
+                btnSave.isEnabled = true
+                btnSave.text = "Guardar e entrar"
+
+                if (!valid) {
+                    tvError.text = error ?: "Não foi possível validar a conta Xtream."
+                    tvError.visibility = View.VISIBLE
+                    return@validateXtream
+                }
+
+                store.save(XtreamCredentials(server, user, pass))
+                startActivity(Intent(this, TvShellActivity::class.java))
+                finish()
+            }
         }
+    }
+
+    private fun validateXtream(
+        serverUrl: String,
+        username: String,
+        password: String,
+        onResult: (Boolean, String?) -> Unit
+    ) {
+        Thread {
+            try {
+                val base = serverUrl.trim().trimEnd('/')
+                val url = java.net.URL(
+                    "$base/player_api.php?username=${java.net.URLEncoder.encode(username, "UTF-8")}" +
+                        "&password=${java.net.URLEncoder.encode(password, "UTF-8")}"
+                )
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    requestMethod = "GET"
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = org.json.JSONObject(body)
+                val auth = json.optJSONObject("user_info")?.optInt("auth", 0) ?: 0
+                val ok = conn.responseCode == 200 && auth == 1
+                val msg = if (ok) null else "Credenciais inválidas ou conta inativa."
+                conn.disconnect()
+                runOnUiThread { onResult(ok, msg) }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    onResult(false, "Não foi possível contactar o servidor Xtream.")
+                }
+            }
+        }.start()
     }
 }
