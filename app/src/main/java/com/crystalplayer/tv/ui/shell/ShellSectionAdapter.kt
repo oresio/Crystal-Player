@@ -64,8 +64,11 @@ class ShellSectionAdapter(
         if (target >= 0) {
             focusSection(target, View.FOCUS_DOWN)
         } else {
-            outerRecycler?.findViewHolderForAdapterPosition(0)?.itemView
-                ?.findViewById<TextView>(android.R.id.text1)?.requestFocus()
+            val parent = outerRecycler ?: return
+            parent.scrollToPosition(0)
+            parent.post {
+                (parent.findViewHolderForAdapterPosition(0) as? SectionVH)?.status?.requestFocus()
+            }
         }
     }
 
