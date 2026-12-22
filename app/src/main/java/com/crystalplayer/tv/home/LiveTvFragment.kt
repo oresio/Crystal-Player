@@ -233,11 +233,13 @@ class LiveTvFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        playerView?.player = previewPlayer
         if (!paused) previewPlayer?.play()
     }
 
     override fun onPause() {
         previewPlayer?.pause()
+        playerView?.player = null
         super.onPause()
     }
 
