@@ -1,6 +1,7 @@
 package com.crystalplayer.tv.home
 
 import androidx.lifecycle.ViewModel
+import com.crystalplayer.tv.home.SearchCatalogSession
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,6 +39,7 @@ class HomeViewModel(private val repository: HomeRepository) : ViewModel() {
                 )
                 is CatalogLoadState.Ready -> {
                     val data = result.data
+                    SearchCatalogSession.update(data.xtreamRecentMovies, data.xtreamRecentSeries)
                     val initialHero = data.tmdbTopMovies.firstOrNull()
                         ?: data.continueWatching.firstOrNull()
                         ?: data.xtreamRecentMovies.firstOrNull()
