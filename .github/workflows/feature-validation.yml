@@ -1,0 +1,61 @@
+name: Crystal Player Feature Validation
+
+on:
+  push:
+    branches:
+      - feature/xtream-carousel
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-shrink-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/xtream-carousel
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 35 platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Validate Kotlin and Java compilation for both platform flavors
+        run: |
+          ./gradlew --no-daemon --stacktrace \
+            compileFireosDebugKotlin compileFireosDebugJavaWithJavac \
+            compileAndroidtvDebugKotlin compileAndroidtvDebugJavaWithJavac \
+            compileFireosReleaseKotlin compileFireosReleaseJavaWithJavac \
+            compileAndroidtvReleaseKotlin compileAndroidtvReleaseJavaWithJavac
+
+      - name: Validate AAPT2 resources and manifests for both flavors
+        run: |
+          ./gradlew --no-daemon --stacktrace \
+            processFireosDebugResources processAndroidtvDebugResources \
+            processFireosReleaseResources processAndroidtvReleaseResources
+
+      - name: Run R8 shrinking tasks without packaging APKs
+        run: |
+          ./gradlew --no-daemon --stacktrace \
+            minifyFireosReleaseWithR8 minifyAndroidtvReleaseWithR8
+
+      - name: Assert no APK or AAB was produced
+        if: always()
+        run: |
+          if find app/build/outputs -type f \\( -name "*.apk" -o -name "*.aab" \\) 2>/dev/null | grep -q .; then
+            echo "Unexpected package artifact found; validation must not package APK/AAB files."
+            find app/build/outputs -type f \\( -name "*.apk" -o -name "*.aab" \\)
+            exit 1
+          fi
+          echo "No APK/AAB artifacts were generated."
