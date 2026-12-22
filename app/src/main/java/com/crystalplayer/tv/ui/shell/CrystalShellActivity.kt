@@ -164,6 +164,7 @@ class CrystalShellActivity : AppCompatActivity() {
             layoutManager = LinearLayoutManager(this@CrystalShellActivity, RecyclerView.HORIZONTAL, false)
             clipChildren = false
             clipToPadding = false
+            itemAnimator = null
             setPadding(4.dp(), 4.dp(), 4.dp(), 10.dp())
             isFocusable = false
         }
@@ -301,8 +302,9 @@ class CrystalShellActivity : AppCompatActivity() {
     ) {
         when (state) {
             is CatalogLoadState.Success -> target += state.items
-            is CatalogLoadState.Error -> target += previous.filter { it.kind == kind }
-            is CatalogLoadState.Empty, CatalogLoadState.Loading -> Unit
+            is CatalogLoadState.Error,
+            is CatalogLoadState.Empty,
+            CatalogLoadState.Loading -> target += previous.filter { it.kind == kind }
         }
     }
 
