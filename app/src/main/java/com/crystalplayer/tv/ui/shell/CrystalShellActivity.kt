@@ -237,21 +237,27 @@ class CrystalShellActivity : AppCompatActivity() {
             renderCatalogSection()
             if (focusedItem == null) allCatalogItems.firstOrNull()?.let(::bindHeroFromItem)
 
-            val errors = listOf(
+            val categoryStates = listOf(
                 "LIVE" to bundle.live,
                 "Filmes" to bundle.vod,
                 "Séries" to bundle.series
-            ).mapNotNull { (label, state) ->
+            )
+            val errors = categoryStates.mapNotNull { (label, state) ->
                 (state as? CatalogLoadState.Error)?.let { "$label: ${it.message}" }
             }
-            val empties = listOf(bundle.live, bundle.vod, bundle.series)
-                .filterIsInstance<CatalogLoadState.Empty>()
+            val emptyCategories = categoryStates
+                .filter { (_, state) -> state is CatalogLoadState.Empty }
+                .map { (label, _) -> label }
             if (errors.isNotEmpty()) {
                 catalogStatus.text = errors.joinToString("  •  ") +
                     if (allCatalogItems.isNotEmpty()) "  ·  Os conteúdos anteriormente carregados foram mantidos." else ""
                 catalogStatus.visibility = View.VISIBLE
-            } else if (allCatalogItems.isEmpty() && empties.size == 3) {
-                catalogStatus.text = "A conta ligou, mas não existem canais, filmes ou séries disponíveis."
+            } else if (emptyCategories.isNotEmpty()) {
+                catalogStatus.text = if (allCatalogItems.isEmpty()) {
+                    "A conta ligou, mas o Xtream não devolveu conteúdos para: ${emptyCategories.joinToString(", ")}."
+                } else {
+                    "Sem resultados Xtream em: ${emptyCategories.joinToString(", ")}. As restantes categorias continuam disponíveis."
+                }
                 catalogStatus.visibility = View.VISIBLE
             } else {
                 catalogStatus.visibility = View.GONE
