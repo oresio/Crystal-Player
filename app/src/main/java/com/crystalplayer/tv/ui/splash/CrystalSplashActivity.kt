@@ -2,6 +2,7 @@ package com.crystalplayer.tv.ui.splash
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.AtomicFile
 import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -131,12 +132,26 @@ class CrystalSplashActivity : AppCompatActivity() {
             }
             entries.forEach { (id, listings) ->
                 if (listings.length() > 0) {
-                    cached.put(JSONObject().put("stream_id", id).put("epg_listings", listings))
+                    val channel = channels.firstOrNull { it.streamId == id }
+                    cached.put(JSONObject()
+                        .put("stream_id", id)
+                        .put("epg_channel_id", channel?.epgChannelId.orEmpty())
+                        .put("epg_listings", listings))
                 }
             }
         }
         withContext(Dispatchers.IO) {
-            cacheDir.resolve("xtream_short_epg.json").writeText(cached.toString())
+            val atomic = AtomicFile(cacheDir.resolve("xtream_short_epg.json"))
+            var output: java.io.FileOutputStream? = null
+            try {
+                output = atomic.startWrite()
+                output.write(cached.toString().toByteArray(Charsets.UTF_8))
+                atomic.finishWrite(output)
+                output = null
+            } catch (error: Exception) {
+                output?.let { atomic.failWrite(it) }
+                throw error
+            }
         }
     }
 
