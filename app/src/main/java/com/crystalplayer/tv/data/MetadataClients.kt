@@ -65,7 +65,9 @@ class TmdbClient(
                                 backdropUrl = backdropPath?.let { "https://image.tmdb.org/t/p/w1280$it" },
                                 meta = listOfNotNull(year.ifBlank { null }, "TMDB").joinToString(" • "),
                                 ratings = if (vote > 0.0) "TMDB ${String.format("%.1f", vote)}" else "",
-                                synopsis = obj.optString("overview")
+                                synopsis = obj.optString("overview"),
+                                tmdbId = obj.optInt("id").takeIf { it > 0 }?.toString(),
+                                year = year.ifBlank { null }
                             )
                         )
                     }
