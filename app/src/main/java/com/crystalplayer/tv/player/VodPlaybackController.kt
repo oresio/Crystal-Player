@@ -95,7 +95,7 @@ class VodPlaybackController(
         val visible = overlayRoot.visibility == View.VISIBLE
         return when (event.keyCode) {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
-                if (visible) { overlayRoot.visibility = View.GONE; playerView.requestFocus() }
+                if (visible) { overlayRoot.clearFocus(); overlayRoot.findFocus()?.clearFocus(); overlayRoot.visibility = View.GONE; playerView.requestFocus() }
                 else saveAndExit()
                 true
             }
@@ -170,6 +170,8 @@ class VodPlaybackController(
     private fun saveAndExit() {
         persistProgress()
         player?.stop()
+        overlayRoot.clearFocus()
+        overlayRoot.findFocus()?.clearFocus()
         overlayRoot.visibility = View.GONE
         onExitPlayer()
     }
