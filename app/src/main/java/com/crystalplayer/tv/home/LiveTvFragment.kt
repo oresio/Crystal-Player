@@ -205,6 +205,7 @@ class LiveTvFragment : Fragment() {
                 val summary = epg.data
                 LiveChannelsSession.updateEpg(channel.id, summary)
                 bindEpg(summary, root)
+                channelsAdapter?.notifyDataSetChanged()
             } else {
                 root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = "Sem informação EPG"
                 root.findViewById<TextView>(R.id.tvSlotNowTitle).text = "Sem dados"
@@ -216,6 +217,11 @@ class LiveTvFragment : Fragment() {
         root.findViewById<TextView>(R.id.tvEpgProgramTitle).text = epg.title
         root.findViewById<TextView>(R.id.tvSlotNowRange).text = epg.range
         root.findViewById<TextView>(R.id.tvSlotNowTitle).text = epg.title
+        root.findViewById<TextView>(R.id.tvEpgSynopsis).text = epg.synopsis.ifBlank { "Sem sinopse disponível." }
+        root.findViewById<TextView>(R.id.tvSlotNextRange).text = epg.nextRange.ifBlank { "A SEGUIR" }
+        root.findViewById<TextView>(R.id.tvSlotNextTitle).text = epg.nextTitle
+        root.findViewById<TextView>(R.id.tvSlotLaterRange).text = epg.laterRange.ifBlank { "PRÓXIMO" }
+        root.findViewById<TextView>(R.id.tvSlotLaterTitle).text = epg.laterTitle
         root.findViewById<ProgressBar>(R.id.pbSlotNow).progress = epg.progress
     }
 
