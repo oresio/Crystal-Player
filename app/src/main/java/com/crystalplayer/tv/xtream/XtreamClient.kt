@@ -1,5 +1,6 @@
 package com.crystalplayer.tv.xtream
 
+import android.util.AtomicFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -28,41 +29,49 @@ class XtreamClient(
         }
     }
 
-    /** Downloads XMLTV directly to disk; the document is never buffered in heap memory. */
+    /** Streams XMLTV to an AtomicFile so an interrupted download never replaces the last valid cache. */
     suspend fun fetchXmlTvEpg(creds: XtreamCredentials, destination: File): Boolean =
         withContext(Dispatchers.IO) {
             val url = creds.baseUrl() + "/xmltv.php?username=" +
                 enc(creds.username) + "&password=" + enc(creds.password)
             val conn = open(url, readTimeoutMs * 3)
-            val temporary = File(destination.parentFile, destination.name + ".part")
+            val atomic = AtomicFile(destination)
+            var output: java.io.FileOutputStream? = null
             try {
                 if (conn.responseCode !in 200..299) return@withContext false
+                output = atomic.startWrite()
                 BufferedInputStream(conn.inputStream).use { input ->
-                    BufferedOutputStream(temporary.outputStream()).use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        var total = 0L
-                        var count: Int
-                        while (input.read(buffer).also { count = it } != -1) {
-                            output.write(buffer, 0, count)
-                            total += count
-                        }
-                        output.flush()
-                        if (total == 0L) return@withContext false
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var total = 0L
+                    var count: Int
+                    while (input.read(buffer).also { count = it } != -1) {
+                        output.write(buffer, 0, count)
+                        total += count
+                    }
+                    if (total == 0L) {
+                        atomic.failWrite(output)
+                        output = null
+                        return@withContext false
                     }
                 }
-                // Validate the opening tag without reading the whole XMLTV file.
-                val prefix = temporary.inputStream().bufferedReader().use { reader ->
+                output.fd.sync()
+                output.close()
+                output = null
+                val prefix = destination.inputStream().bufferedReader().use { reader ->
                     val chars = CharArray(4096)
                     val count = reader.read(chars)
                     if (count > 0) String(chars, 0, count) else ""
                 }
-                if (!prefix.contains("<tv")) return@withContext false
-                if (destination.exists()) destination.delete()
-                temporary.renameTo(destination)
+                if (!prefix.contains("<tv")) {
+                    destination.delete()
+                    return@withContext false
+                }
+                atomic.finishWrite(null)
+                true
             } catch (_: Exception) {
+                output?.let { atomic.failWrite(it) }
                 false
             } finally {
-                temporary.delete()
                 conn.disconnect()
             }
         }
