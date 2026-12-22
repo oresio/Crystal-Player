@@ -1,1 +1,27 @@
-<resources><string name="app_name">Crystal Player</string><string name="nav_home">Início</string><string name="nav_live_tv">TV</string><string name="nav_movies">Filmes</string><string name="nav_series">Séries</string><string name="nav_search">Pesquisa</string><string name="media_play_not_ready">A reprodução será integrada na etapa Media3.</string></resources>
+<resources>
+    <string name="app_name">Crystal Player</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_live_tv">TV</string>
+    <string name="nav_movies">Filmes</string>
+    <string name="nav_series">Séries</string>
+    <string name="nav_search">Pesquisa</string>
+    <string name="media_play_not_ready">A reprodução será integrada na etapa Media3.</string>
+    <string name="xtream_add_credentials">Adicionar credenciais Xtream Codes</string>
+    <string name="xtream_credentials_title">Credenciais Xtream Codes</string>
+    <string name="xtream_epg_auto_description">O EPG será sincronizado automaticamente após validar a conta.</string>
+    <string name="xtream_host_hint">Host / URL (ex.: http://servidor:8080)</string>
+    <string name="xtream_username_hint">Utilizador</string>
+    <string name="xtream_password_hint">Palavra-passe</string>
+    <string name="cancel">Cancelar</string>
+    <string name="xtream_save_connect">Guardar e Ligar</string>
+    <string name="xtream_required_fields">Preenche os três campos para continuar.</string>
+    <string name="xtream_no_credentials">Sem credenciais Xtream Codes</string>
+    <string name="xtream_secure_storage_error">Não foi possível abrir o armazenamento seguro. Adiciona novamente a conta.</string>
+    <string name="xtream_authenticating">A validar conta Xtream...</string>
+    <string name="xtream_invalid_credentials">Credenciais inválidas — seleciona + para corrigir</string>
+    <string name="xtream_epg_sync">A sincronizar o EPG...</string>
+    <string name="xtream_epg_ready">EPG XMLTV sincronizado. A abrir o Crystal Player...</string>
+    <string name="xtream_epg_fallback">XMLTV indisponível. A consultar EPG por canal...</string>
+    <string name="xtream_save_failed">Não foi possível guardar as credenciais: %1$s</string>
+    <string name="xtream_connection_failed">Falha na ligação Xtream: %1$s</string>
+</resources>
