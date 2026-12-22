@@ -1,6 +1,7 @@
 package com.crystalplayer.tv.xtream
 
 import android.util.AtomicFile
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -92,9 +93,9 @@ class XtreamClient(
             payload.optJSONArray("epg_listings") ?: JSONArray()
         }
 
-    suspend fun fetchLiveStreams(c: XtreamCredentials) = fetchArray(c.playerApiUrl("get_live_streams")).mapNotNull { o ->
+    suspend fun fetchLiveStreams(c: XtreamCredentials) = mapCatalog("get_live_streams", fetchArray(c.playerApiUrl("get_live_streams"), "get_live_streams")) { o ->
         val id = o.optInt("stream_id", -1)
-        if (id <= 0) return@mapNotNull null
+        if (id <= 0) return@mapCatalog null
         MediaCatalogItem(
             "live_$id", id, MediaKind.LIVE,
             o.optString("name").ifBlank { "Canal $id" },
@@ -107,7 +108,7 @@ class XtreamClient(
         )
     }
 
-    suspend fun fetchVodStreams(c: XtreamCredentials) = fetchArray(c.playerApiUrl("get_vod_streams")).mapNotNull { o ->
+    suspend fun fetchVodStreams(c: XtreamCredentials) = mapCatalog("get_vod_streams", fetchArray(c.playerApiUrl("get_vod_streams"), "get_vod_streams")) { o ->
         val id = o.optInt("stream_id", -1)
         if (id <= 0) return@mapNotNull null
         val ext = o.optString("container_extension").ifBlank { "mp4" }
@@ -160,7 +161,7 @@ class XtreamClient(
     fun buildSeriesEpisodeUrl(c: XtreamCredentials, episode: SeriesEpisode): String =
         streamUrl(c, "series", episode.id.toString(), episode.containerExtension)
 
-    suspend fun fetchSeries(c: XtreamCredentials) = fetchArray(c.playerApiUrl("get_series")).mapNotNull { o ->
+    suspend fun fetchSeries(c: XtreamCredentials) = mapCatalog("get_series", fetchArray(c.playerApiUrl("get_series"), "get_series")) { o ->
         val id = o.optInt("series_id", -1)
         if (id <= 0) return@mapNotNull null
         MediaCatalogItem(
@@ -203,24 +204,65 @@ class XtreamClient(
         }
     }
 
-    private suspend fun fetchArray(url: String): List<JSONObject> = withContext(Dispatchers.IO) {
+    private suspend fun fetchArray(url: String, action: String): List<JSONObject> = withContext(Dispatchers.IO) {
         val conn = open(url)
         try {
             val code = conn.responseCode
             if (code !in 200..299) {
                 val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
+                Log.w(TAG, "catalog_http_error action=$action http=$code")
                 throw XtreamHttpException(code, detail?.take(240).orEmpty())
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val array = try {
                 JSONArray(body)
             } catch (error: org.json.JSONException) {
+                Log.e(TAG, "catalog_parse_error action=$action response_bytes=${body.toByteArray(Charsets.UTF_8).size}")
                 throw XtreamParseException("Resposta JSON inválida do catálogo.", error)
             }
-            List(array.length()) { array.optJSONObject(it) }.filterNotNull()
+            val records = List(array.length()) { array.optJSONObject(it) }
+            val objects = records.filterNotNull()
+            val invalidEntries = records.size - objects.size
+            Log.i(TAG, "catalog_response action=$action http=$code raw_count=${array.length()} object_count=${objects.size} non_object_count=$invalidEntries")
+            if (array.length() == 0) {
+                Log.i(TAG, "catalog_response_empty action=$action source=server")
+            } else if (objects.isEmpty()) {
+                Log.w(TAG, "catalog_response_invalid action=$action reason=no_json_objects raw_count=${array.length()}")
+                throw XtreamParseException("O catálogo $action não contém registos JSON válidos.")
+            } else if (invalidEntries > 0) {
+                Log.w(TAG, "catalog_response_partial_invalid action=$action non_object_count=$invalidEntries")
+            }
+            objects
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun mapCatalog(
+        action: String,
+        records: List<JSONObject>,
+        mapper: (JSONObject) -> MediaCatalogItem?
+    ): List<MediaCatalogItem> {
+        var dropped = 0
+        val mapped = records.mapNotNull { record ->
+            mapper(record) ?: run {
+                dropped += 1
+                null
+            }
+        }
+        Log.i(TAG, "catalog_mapping action=$action source_count=${records.size} mapped_count=${mapped.size} dropped_count=$dropped")
+        if (records.isNotEmpty() && mapped.isEmpty()) {
+            Log.w(TAG, "catalog_mapping_invalid action=$action reason=all_records_dropped source_count=${records.size}")
+            throw XtreamParseException("O catálogo $action recebeu registos, mas nenhum tem um identificador válido.")
+        }
+        if (dropped > 0) {
+            Log.w(TAG, "catalog_mapping_partial action=$action dropped_count=$dropped")
+        }
+        return mapped
+    }
+
+    private companion object {
+        const val TAG = "CrystalXtream"
     }
 
     private fun streamUrl(c: XtreamCredentials, type: String, id: String, ext: String) =
