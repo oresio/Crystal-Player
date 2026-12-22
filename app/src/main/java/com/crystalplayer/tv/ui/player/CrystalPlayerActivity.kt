@@ -158,23 +158,11 @@ class CrystalPlayerActivity : AppCompatActivity() {
         progressTracker?.saveNow()
     }
 
-    private fun loadImage(target: ImageView, url: String?, hideWhenEmpty: Boolean = false) {
-        val cleanUrl = url?.trim().orEmpty()
-        if (cleanUrl.isEmpty()) {
-            Glide.with(target).clear(target)
-            target.setImageDrawable(null)
-            target.visibility = if (hideWhenEmpty) View.GONE else View.INVISIBLE
-            return
-        }
-        target.visibility = View.VISIBLE
-        Glide.with(target).load(cleanUrl).into(target)
-    }
-
     private fun setupHud(title: String, metaOrEpg: String) {
         tvTitle.text = title
         tvMetaOrEpg.text = metaOrEpg
-        loadImage(ivClearLogo, intent.getStringExtra(EXTRA_CLEAR_LOGO_URL), hideWhenEmpty = true)
-        loadImage(ivArtworkOrChannelLogo, intent.getStringExtra(EXTRA_ARTWORK_URL))
+        loadCrystalImage(ivClearLogo, intent.getStringExtra(EXTRA_CLEAR_LOGO_URL), hideWhenEmpty = true)
+        loadCrystalImage(ivArtworkOrChannelLogo, intent.getStringExtra(EXTRA_ARTWORK_URL))
         if (isLiveTv) {
             tvBadgeLive.visibility = View.VISIBLE
             vodControlsRow.visibility = View.GONE
@@ -231,7 +219,7 @@ class CrystalPlayerActivity : AppCompatActivity() {
             seekBar.isEnabled = false
             tvTitle.text = channel.name
             tvMetaOrEpg.text = "${channel.epgTitle} · ${channel.epgRange}"
-            loadImage(ivArtworkOrChannelLogo, channel.logoUrl)
+            loadCrystalImage(ivArtworkOrChannelLogo, channel.logoUrl)
             player.setMediaItem(MediaItem.fromUri(Uri.parse(channel.streamUrl)))
             player.prepare()
             player.playWhenReady = true
@@ -381,19 +369,8 @@ private class ChannelAdapter(
         holder.epg.text = item.epgTitle
         holder.range.text = item.epgRange
         holder.progress.progress = item.epgProgress.coerceIn(0, 100)
-        loadChannelLogo(holder.logo, item.logoUrl)
+        loadCrystalImage(holder.logo, item.logoUrl)
         holder.itemView.setOnClickListener { onClick(item) }
-    }
-    private fun loadChannelLogo(target: ImageView, url: String?) {
-        val cleanUrl = url?.trim().orEmpty()
-        if (cleanUrl.isEmpty()) {
-            Glide.with(target).clear(target)
-            target.setImageDrawable(null)
-            target.visibility = View.INVISIBLE
-        } else {
-            target.visibility = View.VISIBLE
-            Glide.with(target).load(cleanUrl).into(target)
-        }
     }
     override fun getItemCount() = items.size
 }
@@ -414,4 +391,16 @@ private class TrackAdapter(
         holder.itemView.setOnClickListener { onClick(item) }
     }
     override fun getItemCount() = items.size
+}
+
+private fun loadCrystalImage(target: ImageView, url: String?, hideWhenEmpty: Boolean = false) {
+    val cleanUrl = url?.trim().orEmpty()
+    if (cleanUrl.isEmpty()) {
+        Glide.with(target).clear(target)
+        target.setImageDrawable(null)
+        target.visibility = if (hideWhenEmpty) View.GONE else View.INVISIBLE
+        return
+    }
+    target.visibility = View.VISIBLE
+    Glide.with(target).load(cleanUrl).into(target)
 }
