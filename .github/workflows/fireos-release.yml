@@ -10,6 +10,7 @@ on:
       - ".github/workflows/fireos-release.yml"
       - "scripts/prepare_branding.py"
       - "assets/branding/**"
+      - "app/src/main/res/drawable-nodpi/**"
   workflow_dispatch:
 
 permissions:
