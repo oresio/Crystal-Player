@@ -270,11 +270,11 @@ class CrystalShellActivity : AppCompatActivity() {
     }
 
     private fun onSectionBoundaryFocus(direction: Int) {
-        val tab = if (direction == View.FOCUS_UP) lastFocusedTab else activeTab
-        val target = findViewById<View>(navViewId(tab))
-            .takeIf { it.isShown && it.isFocusable && it.isEnabled }
+        val candidateTab = if (direction == View.FOCUS_UP) lastFocusedTab else activeTab
+        val target = findViewById<View>(navViewId(candidateTab))
+            ?.takeIf { it.isShown && it.isFocusable && it.isEnabled }
             ?: findViewById<View>(R.id.navHome)
-                .takeIf { it.isShown && it.isFocusable && it.isEnabled }
+                ?.takeIf { it.isShown && it.isFocusable && it.isEnabled }
         target?.requestFocus()
     }
 
@@ -294,8 +294,7 @@ class CrystalShellActivity : AppCompatActivity() {
 
     private fun renderShellState() {
         val hero = findViewById<View>(R.id.heroBannerRoot)
-        val home = activeTab == ShellTab.HOME
-        hero.visibility = if (home) View.VISIBLE else View.GONE
+        hero.visibility = if (activeTab == ShellTab.LIVE) View.GONE else View.VISIBLE
 
         val sections = when (activeTab) {
             ShellTab.HOME -> listOf(
@@ -308,6 +307,15 @@ class CrystalShellActivity : AppCompatActivity() {
             ShellTab.SERIES -> listOf(ShellSection("Séries", seriesBucket))
         }
         sectionsAdapter.submitSections(sections)
+
+        val heroItem = when (activeTab) {
+            ShellTab.HOME -> (liveBucket.items + vodBucket.items + seriesBucket.items).firstOrNull()
+            ShellTab.LIVE -> liveBucket.items.firstOrNull()
+            ShellTab.VOD -> vodBucket.items.firstOrNull()
+            ShellTab.SERIES -> seriesBucket.items.firstOrNull()
+        }
+        if (heroItem != null) bindHeroFromItem(heroItem)
+        else if (activeTab != ShellTab.LIVE) heroController.bind(HeroBannerUiModel("empty", "", backdropLandscapeUrl = null))
 
         val selectedId = when (activeTab) {
             ShellTab.HOME -> R.id.navHome
@@ -372,7 +380,8 @@ class CrystalShellActivity : AppCompatActivity() {
     private fun openVodPlayer(item: MediaCatalogItem, episodeSubtitle: String? = null) {
         closeLivePlayer()
         closeVodPlayer()
-        val root = findViewById<ViewGroup>(R.id.shellRoot)
+        val shellRoot = findViewById<View>(R.id.shellRoot)
+        val root = findViewById<ViewGroup>(android.R.id.content)
         val layer = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(-1, -1)
             isFocusable = true
@@ -388,6 +397,7 @@ class CrystalShellActivity : AppCompatActivity() {
         val overlay = layoutInflater.inflate(R.layout.view_crystal_vod_overlay, layer, false)
         layer.addView(overlay)
         root.addView(layer)
+        shellRoot.visibility = View.GONE
         vodLayer = layer
         vodController = VodPlaybackController(
             this, playerView, overlay, VodProgressStore(this)
@@ -491,11 +501,13 @@ class CrystalShellActivity : AppCompatActivity() {
         vodController = null
         vodLayer?.let { (it.parent as? ViewGroup)?.removeView(it) }
         vodLayer = null
+        findViewById<View>(R.id.shellRoot).visibility = View.VISIBLE
     }
 
     private fun openLivePlayer(item: MediaCatalogItem) {
         closeLivePlayer()
-        val root = findViewById<ViewGroup>(R.id.shellRoot)
+        val shellRoot = findViewById<View>(R.id.shellRoot)
+        val root = findViewById<ViewGroup>(android.R.id.content)
         val layer = FrameLayout(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -517,6 +529,7 @@ class CrystalShellActivity : AppCompatActivity() {
         val drawer = layoutInflater.inflate(R.layout.view_crystal_live_channel_drawer, layer, false)
         layer.addView(drawer)
         root.addView(layer)
+        shellRoot.visibility = View.GONE
         liveLayer = layer
         liveController = LivePlaybackController(
             this,
@@ -544,6 +557,7 @@ class CrystalShellActivity : AppCompatActivity() {
         liveController = null
         liveLayer?.let { (it.parent as? ViewGroup)?.removeView(it) }
         liveLayer = null
+        findViewById<View>(R.id.shellRoot).visibility = View.VISIBLE
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
