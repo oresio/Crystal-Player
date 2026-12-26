@@ -16,9 +16,9 @@ android {
         targetSdk = envInt("ANDROID_TARGET_SDK", 35)
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "TMDB_API_KEY", "\"\${envOrEmpty("TMDB_API_KEY")}\"")
-        buildConfigField("String", "TMDB_ACCESS_TOKEN", "\"\${envOrEmpty("TMDB_ACCESS_TOKEN")}\"")
-        buildConfigField("String", "OMDB_API_KEY", "\"\${envOrEmpty("OMDB_API_KEY")}\"")
+        buildConfigField("String", "TMDB_API_KEY", "\"${envOrEmpty("TMDB_API_KEY")}\"")
+        buildConfigField("String", "TMDB_ACCESS_TOKEN", "\"${envOrEmpty("TMDB_ACCESS_TOKEN")}\"")
+        buildConfigField("String", "OMDB_API_KEY", "\"${envOrEmpty("OMDB_API_KEY")}\"")
     }
     signingConfigs {
         create("release") {
