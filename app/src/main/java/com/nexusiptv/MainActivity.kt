@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.tv.material3.*
@@ -42,7 +39,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val creds by prefs.credentials.collectAsState(initial = XtreamCredentials())
             var activeTab by remember { mutableStateOf(NexusTab.HOME) }
-            val tabFocusRequesters = remember { NexusTab.entries.map { FocusRequester() } }
             var playing by remember { mutableStateOf<MediaCardItem?>(null) }
             var selectedSeries by remember { mutableStateOf<MediaCardItem?>(null) }
 
@@ -132,7 +128,7 @@ class MainActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
                             Text("NEXUS IPTV", color = VortexColors.FocusCyan, style = MaterialTheme.typography.titleLarge)
-                            NexusTab.entries.forEachIndexed { index, tab ->
+                            NexusTab.entries.forEach { tab ->
                                 Button(
                                     onClick = { activeTab = tab },
                                     border = ButtonDefaults.border(
@@ -140,15 +136,9 @@ class MainActivity : ComponentActivity() {
                                             border = BorderStroke(2.dp, VortexColors.FocusCyan),
                                             shape = ButtonDefaults.shape().shape
                                         )
-                                    ),
-                                    modifier = Modifier
-                                        .focusRequester(tabFocusRequesters[index])
-                                        .focusProperties {
-                                            left = tabFocusRequesters[(index - 1).coerceAtLeast(0)]
-                                            right = tabFocusRequesters[(index + 1).coerceAtMost(NexusTab.entries.lastIndex)]
-                                        }
+                                    )
                                 ) {
-                                    Text(tab.label)
+                                    Text(if (activeTab == tab) "• ${tab.label}" else tab.label)
                                 }
                             }
                         }

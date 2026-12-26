@@ -41,10 +41,12 @@ fun SettingsScreen(
     val userFocus = remember { FocusRequester() }
     val passFocus = remember { FocusRequester() }
     val saveFocus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(Unit) { serverFocus.requestFocus() }
+    LaunchedEffect(Unit) {
+        serverFocus.requestFocus()
+    }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = VortexColors.CardSurface,
@@ -167,8 +169,9 @@ fun SettingsScreen(
             Button(
                 onClick = {
                     keyboard?.hide()
-                    onSave(XtreamCredentials(server, user, pass))
                     focusManager.clearFocus()
+                    focusedField = null
+                    onSave(XtreamCredentials(server, user, pass))
                     saved = true
                 },
                 border = ButtonDefaults.border(
