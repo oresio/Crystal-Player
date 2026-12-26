@@ -18,9 +18,11 @@ class MetadataCache(context: Context) {
     init {
         if (cacheFile.exists()) {
             runCatching {
-                val type = object : TypeToken>() {}.type
-                val loaded: Map<String, EnrichedMetadata> = gson.fromJson(cacheFile.readText(), type)
-                memory.putAll(loaded)
+                val type = object : TypeToken<Map<String, EnrichedMetadata>>() {}.type
+                val loaded: Map<String, EnrichedMetadata>? = gson.fromJson(cacheFile.readText(), type)
+                if (loaded != null) {
+                    memory.putAll(loaded)
+                }
             }
         }
     }
