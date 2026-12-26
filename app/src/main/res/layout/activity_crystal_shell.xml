@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/shellRoot" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/crystal_bg">
-<ScrollView android:id="@+id/shellScroll" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:fillViewport="true" android:paddingTop="68dp">
-<LinearLayout android:id="@+id/shellContentStack" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<include layout="@layout/view_hero_banner_tv"/>
-<FrameLayout android:id="@+id/shellTrayContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="32dp" android:paddingEnd="32dp" android:paddingBottom="28dp"/>
-</LinearLayout></ScrollView>
-<include layout="@layout/view_crystal_top_bar_glass"/>
-</FrameLayout>
