@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -35,6 +36,14 @@ import com.nexusiptv.data.MediaCardItem
 import com.nexusiptv.theme.VortexColors
 import kotlinx.coroutines.delay
 
+@Composable
+private fun Modifier.tvFocusBorder(focused: Boolean, radiusDp: Int = 8): Modifier =
+    if (focused) {
+        this.border(BorderStroke(2.dp, VortexColors.FocusCyan), RoundedCornerShape(radiusDp.dp))
+    } else {
+        this
+    }
+
 @OptIn(UnstableApi::class)
 @Composable
 fun VortexPlayerScreen(
@@ -53,6 +62,10 @@ fun VortexPlayerScreen(
     var isPlaying by remember { mutableStateOf(true) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
+
+    var exitFocused by remember { mutableStateOf(false) }
+    var nextFocused by remember { mutableStateOf(false) }
+    var focusedZapId by remember { mutableStateOf<String?>(null) }
 
     val player = remember(streamUrl) {
         val httpFactory = DefaultHttpDataSource.Factory()
@@ -83,7 +96,6 @@ fun VortexPlayerScreen(
             }
     }
 
-    // Auto-ocultar máscara OSD após 5s sem interação
     LaunchedEffect(showOverlay, interactionTick) {
         if (showOverlay) {
             delay(5000)
@@ -144,7 +156,6 @@ fun VortexPlayerScreen(
         )
 
         if (showOverlay) {
-            // Topo mínimo
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -158,8 +169,11 @@ fun VortexPlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("NEXUS TV", color = VortexColors.FocusCyan, fontWeight = FontWeight.Bold)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("NEXUS IPTV", color = VortexColors.FocusCyan, fontWeight = FontWeight.Bold)
                     Text(title, color = VortexColors.TextPrimary)
                     if (isLive) {
                         Box(
@@ -167,21 +181,24 @@ fun VortexPlayerScreen(
                                 .background(VortexColors.LiveAlert, RoundedCornerShape(4.dp))
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
-                            Text("AO VIVO", color = VortexColors.ObsidianBase, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "AO VIVO",
+                                color = VortexColors.ObsidianBase,
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 }
                 Button(
                     onClick = onBack,
-                    border = ButtonDefaults.border(
-                        focusedBorder = Border(BorderStroke(2.dp, VortexColors.FocusCyan), RoundedCornerShape(8.dp))
-                    )
+                    modifier = Modifier
+                        .onFocusChanged { exitFocused = it.isFocused }
+                        .tvFocusBorder(exitFocused, 8)
                 ) {
                     Text("Sair")
                 }
             }
 
-            // Painel inferior translúcido
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -195,7 +212,6 @@ fun VortexPlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (isLive) {
-                    // OSD Live TV + Zapping rápido
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -218,21 +234,31 @@ fun VortexPlayerScreen(
                     }
 
                     if (zapChannels.isNotEmpty()) {
-                        Text("CANAIS EM DIRETO • ZAPPING RÁPIDO", color = VortexColors.FocusCyan, style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            "CANAIS EM DIRETO • ZAPPING RÁPIDO",
+                            color = VortexColors.FocusCyan,
+                            style = MaterialTheme.typography.labelLarge
+                        )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(zapChannels.take(12)) { ch ->
+                                val isFocused = focusedZapId == ch.id
                                 Surface(
                                     onClick = { onSelectChannel(ch) },
-                                    modifier = Modifier.width(180.dp).height(76.dp),
+                                    modifier = Modifier
+                                        .width(180.dp)
+                                        .height(76.dp)
+                                        .onFocusChanged { if (it.isFocused) focusedZapId = ch.id }
+                                        .tvFocusBorder(isFocused, 8),
                                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-                                    colors = ClickableSurfaceDefaults.colors(containerColor = VortexColors.CardSurface),
-                                    border = ClickableSurfaceDefaults.border(
-                                        focusedBorder = Border(BorderStroke(2.dp, VortexColors.FocusCyan), RoundedCornerShape(8.dp))
-                                    )
+                                    colors = ClickableSurfaceDefaults.colors(containerColor = VortexColors.CardSurface)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(8.dp)) {
                                         if (ch.backdropUrl.isNotBlank()) {
-                                            AsyncImage(model = ch.backdropUrl, contentDescription = ch.title, contentScale = ContentScale.Fit)
+                                            AsyncImage(
+                                                model = ch.backdropUrl,
+                                                contentDescription = ch.title,
+                                                contentScale = ContentScale.Fit
+                                            )
                                         } else {
                                             Text(ch.title, color = VortexColors.TextPrimary, maxLines = 1)
                                         }
@@ -242,7 +268,6 @@ fun VortexPlayerScreen(
                         }
                     }
                 } else {
-                    // OSD Filmes & Séries + Próximo Episódio
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -255,7 +280,9 @@ fun VortexPlayerScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                            val progress = if (durationMs > 0L) {
+                                (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                            } else 0f
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -270,11 +297,15 @@ fun VortexPlayerScreen(
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Button(onClick = { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0L)) }) { Text("-10s") }
+                                Button(onClick = { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0L)) }) {
+                                    Text("-10s")
+                                }
                                 Button(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
                                     Text(if (isPlaying) "Pausa" else "Reproduzir")
                                 }
-                                Button(onClick = { player.seekTo(player.currentPosition + 10_000) }) { Text("+10s") }
+                                Button(onClick = { player.seekTo(player.currentPosition + 10_000) }) {
+                                    Text("+10s")
+                                }
                                 Button(onClick = onBack) { Text("Voltar") }
                             }
                         }
@@ -282,12 +313,13 @@ fun VortexPlayerScreen(
                         if (nextEpisode != null) {
                             Surface(
                                 onClick = { onPlayNext(nextEpisode) },
-                                modifier = Modifier.width(240.dp).aspectRatio(16f / 9f),
+                                modifier = Modifier
+                                    .width(240.dp)
+                                    .aspectRatio(16f / 9f)
+                                    .onFocusChanged { nextFocused = it.isFocused }
+                                    .tvFocusBorder(nextFocused, 10),
                                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                                colors = ClickableSurfaceDefaults.colors(containerColor = VortexColors.ObsidianBase),
-                                border = ClickableSurfaceDefaults.border(
-                                    focusedBorder = Border(BorderStroke(2.5.dp, VortexColors.FocusCyan), RoundedCornerShape(10.dp))
-                                )
+                                colors = ClickableSurfaceDefaults.colors(containerColor = VortexColors.ObsidianBase)
                             ) {
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     if (nextEpisode.backdropUrl.isNotBlank()) {
@@ -303,14 +335,23 @@ fun VortexPlayerScreen(
                                             .fillMaxSize()
                                             .background(
                                                 Brush.verticalGradient(
-                                                    listOf(Color.Transparent, VortexColors.ObsidianBase.copy(alpha = 0.9f))
+                                                    listOf(
+                                                        Color.Transparent,
+                                                        VortexColors.ObsidianBase.copy(alpha = 0.9f)
+                                                    )
                                                 )
                                             )
                                     )
                                     Column(
-                                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(10.dp)
                                     ) {
-                                        Text("PRÓXIMO EPISÓDIO", color = VortexColors.FocusCyan, style = MaterialTheme.typography.labelSmall)
+                                        Text(
+                                            "PRÓXIMO EPISÓDIO",
+                                            color = VortexColors.FocusCyan,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
                                         Text(nextEpisode.title, color = VortexColors.TextPrimary, maxLines = 1)
                                     }
                                 }
