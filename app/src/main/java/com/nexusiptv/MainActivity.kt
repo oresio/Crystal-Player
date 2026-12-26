@@ -109,6 +109,8 @@ class MainActivity : ComponentActivity() {
                         title = playing!!.title,
                         streamUrl = playing!!.streamUrl,
                         isLive = playing!!.isLive,
+                        zapChannels = liveItems,
+                        onSelectChannel = { ch -> playing = ch },
                         onBack = { playing = null }
                     )
                 }
@@ -150,6 +152,7 @@ class MainActivity : ComponentActivity() {
                                 "O teu portal de entretenimento para Android TV & Fire OS 8",
                                 "EM DIRETO AGORA",
                                 liveItems,
+                                showHeroPoster = false,
                                 onSelect = { if (it.streamUrl.isNotBlank()) playing = it }
                             )
                             NexusTab.LIVE -> SectionCatalogScreen(
@@ -157,6 +160,7 @@ class MainActivity : ComponentActivity() {
                                 "Canais em direto (.m3u8 / .ts)",
                                 "CANAIS DISPONÍVEIS",
                                 liveItems,
+                                showHeroPoster = false,
                                 onSelect = { if (it.streamUrl.isNotBlank()) playing = it }
                             )
                             NexusTab.MOVIES -> SectionCatalogScreen(
@@ -164,6 +168,7 @@ class MainActivity : ComponentActivity() {
                                 "Catálogo enriquecido com TMDB & IMDb",
                                 "FILMES EM DESTAQUE",
                                 movieItems,
+                                showHeroPoster = true,
                                 onSelect = { if (it.streamUrl.isNotBlank()) playing = it }
                             )
                             NexusTab.SERIES -> SectionCatalogScreen(
@@ -171,6 +176,7 @@ class MainActivity : ComponentActivity() {
                                 "Temporadas e episódios reais via Xtream Codes",
                                 "SÉRIES RECOMENDADAS",
                                 seriesItems,
+                                showHeroPoster = true,
                                 onSelect = { if (it.seriesId != null) selectedSeries = it }
                             )
                             NexusTab.CATCHUP -> CatchupScreen(
