@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -134,7 +135,7 @@ class MainActivity : ComponentActivity() {
                                     border = ButtonDefaults.border(
                                         focusedBorder = Border(
                                             border = BorderStroke(2.dp, VortexColors.FocusCyan),
-                                            shape = ButtonDefaults.shape().shape
+                                            shape = RoundedCornerShape(8.dp)
                                         )
                                     )
                                 ) {

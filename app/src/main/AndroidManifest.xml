@@ -6,6 +6,8 @@
 
     <application
         android:allowBackup="true"
+        android:banner="@drawable/nexus_tv_icon"
+        android:icon="@drawable/nexus_tv_icon"
         android:label="Nexus IPTV"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">

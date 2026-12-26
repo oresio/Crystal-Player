@@ -177,7 +177,7 @@ fun SettingsScreen(
                 border = ButtonDefaults.border(
                     focusedBorder = Border(
                         border = BorderStroke(2.dp, VortexColors.FocusCyan),
-                        shape = ButtonDefaults.shape().shape
+                        shape = RoundedCornerShape(8.dp)
                     )
                 ),
                 modifier = Modifier
