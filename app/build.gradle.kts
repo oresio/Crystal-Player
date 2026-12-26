@@ -55,6 +55,7 @@ dependencies {
     implementation("androidx.tv:tv-foundation:1.0.0-alpha11")
     implementation("androidx.tv:tv-material:1.0.0")
     implementation("androidx.compose.material:material-icons-extended:1.7.6")
+    implementation("androidx.compose.material3:material3:1.3.1")
     val media3 = "1.5.1"
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
