@@ -15,6 +15,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -41,6 +42,9 @@ fun SettingsScreen(
     val passFocus = remember { FocusRequester() }
     val saveFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(Unit) { serverFocus.requestFocus() }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = VortexColors.CardSurface,
@@ -164,6 +168,7 @@ fun SettingsScreen(
                 onClick = {
                     keyboard?.hide()
                     onSave(XtreamCredentials(server, user, pass))
+                    focusManager.clearFocus()
                     saved = true
                 },
                 border = ButtonDefaults.border(
