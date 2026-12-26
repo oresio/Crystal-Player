@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  debug-compile-check:
+  release-compile-check:
     name: Android compile check
     runs-on: ubuntu-latest
     steps:
@@ -26,5 +26,5 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Compile app
-        run: gradle :app:assembleDebug
+      - name: Compile release variant
+        run: gradle :app:assembleRelease
