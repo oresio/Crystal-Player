@@ -18,16 +18,18 @@ jobs:
           java-version: "17"
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
       - name: Validate required Secrets and Variables
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           TMDB_ACCESS_TOKEN: ${{ secrets.TMDB_ACCESS_TOKEN }}
           OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEYSTORE_FILE: ${{ vars.KEYSTORE_FILE }}
+          KEYSTORE_FILE: ${{ vars.KEYSTORE_FILE || 'crystal-release.jks' }}
           ANDROID_MIN_SDK: ${{ vars.ANDROID_MIN_SDK }}
           ANDROID_TARGET_SDK: ${{ vars.ANDROID_TARGET_SDK }}
         run: |
@@ -39,14 +41,14 @@ jobs:
           done
       - name: Decode Release Keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_FILE: ${{ vars.KEYSTORE_FILE }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_FILE: ${{ vars.KEYSTORE_FILE || 'crystal-release.jks' }}
         run: |
           mkdir -p "$RUNNER_TEMP/keystore"
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/keystore/${KEYSTORE_FILE}"
       - name: Build Signed Release APK
         env:
-          RELEASE_STORE_FILE: ${{ runner.temp }}/keystore/${{ vars.KEYSTORE_FILE }}
+          RELEASE_STORE_FILE: ${{ runner.temp }}/keystore/${{ vars.KEYSTORE_FILE || 'crystal-release.jks' }}
           RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
