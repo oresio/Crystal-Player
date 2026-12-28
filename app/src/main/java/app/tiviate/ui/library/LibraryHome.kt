@@ -578,11 +578,12 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
         is SeriesEntity -> shown.year?.take(4)?.toIntOrNull() ?: app.tiviate.core.meta.TitleCleaner.year(shown.name)
         else -> null
     }
-    val logoPath by produceState<String?>(null, shown, heroName, heroYear) {
+    val meta by produceState<app.tiviate.core.meta.TmdbDetails?>(null, shown, heroName, heroYear) {
         val kind = if (shown is SeriesEntity) Kind.TV else Kind.MOVIE
-        value = graph.meta.titleInfo(kind, heroName, heroYear)?.logo
+        value = graph.meta.titleInfo(kind, heroName, heroYear)
     }
-    val clearlogo = graph.meta.image(logoPath, "w500")
+    val clearlogo = graph.meta.image(meta?.logo, "w500")
+    val metaPlot = meta?.overview?.takeIf { it.isNotBlank() }
     fun details() = when (shown) {
         is MovieEntity -> nav.push(Screen.MovieDetails(pid, shown.streamId))
         is SeriesEntity -> nav.push(Screen.SeriesDetails(pid, shown.seriesId))
@@ -617,7 +618,7 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
                 }
                 val poster = when (item) { is MovieEntity -> item.poster; is SeriesEntity -> item.cover; else -> null }
                 val wide = when (item) { is MovieEntity -> filmDetails[item.streamId]?.backdrop; is SeriesEntity -> item.backdrop; else -> null }
-                val plot = when (item) { is MovieEntity -> filmDetails[item.streamId]?.plot; is SeriesEntity -> item.plot; else -> null }
+                val plot = metaPlot ?: when (item) { is MovieEntity -> filmDetails[item.streamId]?.plot; is SeriesEntity -> item.plot; else -> null }
                 Box(Modifier.fillMaxSize()) {
                     RemoteImage(wide ?: poster, Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(Tokens.Background.copy(alpha = 0.72f)))
@@ -659,14 +660,14 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
                 if (clearlogo != null) {
                     RemoteImage(clearlogo, Modifier.fillMaxWidth().height(76.dp).testTag("library_hero_clearlogo"))
                     MetaLine(filmParts(d), d.rating ?: shown.rating)
-                    if (full) d.plot?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
+                    if (full) (metaPlot ?: d.plot?.takeIf { it.isNotBlank() })?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
                 } else TitleInfo(shown.name, filmParts(d), d.rating ?: shown.rating, if (full) d.plot else null, 2, big = true)
             }
             is SeriesEntity -> {
                 if (clearlogo != null) {
                     RemoteImage(clearlogo, Modifier.fillMaxWidth().height(76.dp).testTag("library_hero_clearlogo"))
                     MetaLine(seriesParts(shown), shown.rating)
-                    if (full) shown.plot?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
+                    if (full) (metaPlot ?: shown.plot?.takeIf { it.isNotBlank() })?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
                 } else TitleInfo(shown.name, seriesParts(shown), shown.rating, if (full) shown.plot else null, 2, big = true)
             }
         }
