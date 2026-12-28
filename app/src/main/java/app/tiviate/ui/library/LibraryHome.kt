@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -635,7 +636,7 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
                             }
                             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
                                 if (clearlogo != null) {
-                                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(64.dp).testTag("library_hero_clearlogo"))
+                                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(64.dp).testTag("library_hero_clearlogo"), contentScale = ContentScale.Fit)
                                 } else {
                                     Text(name, maxLines = 3, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp))
                                 }
@@ -658,7 +659,7 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
             is MovieEntity -> {
                 val d = filmDetails[shown.streamId] ?: XtreamDetails()
                 if (clearlogo != null) {
-                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(76.dp).testTag("library_hero_clearlogo"))
+                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(76.dp).testTag("library_hero_clearlogo"), contentScale = ContentScale.Fit)
                     MetaLine(filmParts(d), d.rating ?: shown.rating)
                     if (full) (metaPlot ?: d.plot?.takeIf { it.isNotBlank() })?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
                 } else TitleInfo(shown.name, filmParts(d), d.rating ?: shown.rating, if (full) d.plot else null, 2, big = true)
