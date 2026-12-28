@@ -109,6 +109,19 @@ class MetaJsonTest {
         assertNull(TmdbJson.details(src("""{"id":43,"images":{"logos":[]}}"""), Kind.TV).logo)
     }
 
+
+    @Test
+    fun clearlogoSelectionPrefersAppLanguageAndHighestResolution() {
+        val json = """{"logos":[
+            {"file_path":"/english-small.png","iso_639_1":"en","width":400,"height":120},
+            {"file_path":"/portuguese-small.png","iso_639_1":"pt","width":300,"height":90},
+            {"file_path":"/portuguese-large.png","iso_639_1":"pt","width":1200,"height":360},
+            {"file_path":"/unlabelled-huge.png","iso_639_1":null,"width":2400,"height":720}
+        ]}"""
+        assertEquals("/portuguese-large.png", TmdbJson.logo(src(json), "pt-PT"))
+        assertEquals("/unlabelled-huge.png", TmdbJson.logo(src(json), "fr-FR"))
+    }
+
     @Test
     fun trendingAndPeople() {
         val t = TmdbJson.trending(
