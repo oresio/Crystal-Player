@@ -24,6 +24,8 @@ data class TmdbDetails(
     val recommendations: List<TmdbTitle>,
     /** The age rating for the viewer's country, else the US one ("PG-13", "16", "TV-MA"); D#177. */
     val certification: String? = null,
+    /** TMDB's transparent title logo (clearlogo), when one is available. */
+    val logo: String? = null,
 )
 
 /**
@@ -67,6 +69,7 @@ object TmdbJson {
         var overview: String? = null
         var backdrop: String? = null
         var poster: String? = null
+        var logo: String? = null
         val cast = ArrayList<TmdbCast>()
         val recs = ArrayList<TmdbTitle>()
         val ratings = HashMap<String, String>() // country → rating
@@ -98,6 +101,16 @@ object TmdbJson {
                 "overview" -> overview = string(r)
                 "backdrop_path" -> backdrop = string(r)
                 "poster_path" -> poster = string(r)
+                "images" -> obj(r) { name ->
+                    if (name == "logos") {
+                        array(r) {
+                            var path: String? = null
+                            obj(r) { field -> if (field == "file_path") { path = string(r); true } else false }
+                            if (logo == null) logo = path
+                        }
+                        true
+                    } else false
+                }
                 // Always read a value before keeping an earlier one: an unread value breaks the rest of the answer.
                 "external_ids" -> obj(r) { name -> if (name == "imdb_id") { val v = string(r); imdb = imdb ?: v; true } else false }
                 "credits" -> obj(r) { name ->
@@ -113,6 +126,7 @@ object TmdbJson {
         return TmdbDetails(
             id, imdb, overview, backdrop, poster, cast.filter { it.name.isNotEmpty() }, recs.filter { it.title.isNotEmpty() },
             certification = ratings[country.uppercase()] ?: ratings["US"],
+            logo = logo,
         )
     }
 

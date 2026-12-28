@@ -572,6 +572,17 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val phone = LocalFormFactor.current == FormFactor.PHONE
+    val heroName = when (shown) { is MovieEntity -> shown.name; is SeriesEntity -> shown.name; else -> "" }
+    val heroYear = when (shown) {
+        is MovieEntity -> filmDetails[shown.streamId]?.year?.take(4)?.toIntOrNull() ?: app.tiviate.core.meta.TitleCleaner.year(shown.name)
+        is SeriesEntity -> shown.year?.take(4)?.toIntOrNull() ?: app.tiviate.core.meta.TitleCleaner.year(shown.name)
+        else -> null
+    }
+    val logoPath by produceState<String?>(null, shown, heroName, heroYear) {
+        val kind = if (shown is SeriesEntity) Kind.TV else Kind.MOVIE
+        value = graph.meta.titleInfo(kind, heroName, heroYear)?.logo
+    }
+    val clearlogo = graph.meta.image(logoPath, "w500")
     fun details() = when (shown) {
         is MovieEntity -> nav.push(Screen.MovieDetails(pid, shown.streamId))
         is SeriesEntity -> nav.push(Screen.SeriesDetails(pid, shown.seriesId))
@@ -622,7 +633,11 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
                                 RemoteImage(poster ?: wide, Modifier.fillMaxSize())
                             }
                             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
-                                Text(name, maxLines = 3, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp))
+                                if (clearlogo != null) {
+                                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(64.dp).testTag("library_hero_clearlogo"))
+                                } else {
+                                    Text(name, maxLines = 3, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.2).sp))
+                                }
                                 MetaLine(parts.take(2), rating)
                                 plot?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize, lineHeight = 17.sp)) }
                             }
@@ -641,9 +656,19 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
         when (shown) {
             is MovieEntity -> {
                 val d = filmDetails[shown.streamId] ?: XtreamDetails()
-                TitleInfo(shown.name, filmParts(d), d.rating ?: shown.rating, if (full) d.plot else null, 2, big = true)
+                if (clearlogo != null) {
+                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(76.dp).testTag("library_hero_clearlogo"))
+                    MetaLine(filmParts(d), d.rating ?: shown.rating)
+                    if (full) d.plot?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
+                } else TitleInfo(shown.name, filmParts(d), d.rating ?: shown.rating, if (full) d.plot else null, 2, big = true)
             }
-            is SeriesEntity -> TitleInfo(shown.name, seriesParts(shown), shown.rating, if (full) shown.plot else null, 2, big = true)
+            is SeriesEntity -> {
+                if (clearlogo != null) {
+                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(76.dp).testTag("library_hero_clearlogo"))
+                    MetaLine(seriesParts(shown), shown.rating)
+                    if (full) shown.plot?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
+                } else TitleInfo(shown.name, seriesParts(shown), shown.rating, if (full) shown.plot else null, 2, big = true)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionButton(t("Watch now"), ::watch, primary = true, tag = "hero_play", icon = Icons.Rounded.PlayArrow)

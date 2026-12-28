@@ -100,6 +100,16 @@ class MetaJsonTest {
     }
 
     @Test
+    fun detailsReadTransparentTitleLogos() {
+        val d = TmdbJson.details(
+            src("""{"id":42,"images":{"logos":[{"file_path":"/title-logo.png","file_type":".png","iso_639_1":"en"}]}}"""),
+            Kind.MOVIE,
+        )
+        assertEquals("/title-logo.png", d.logo)
+        assertNull(TmdbJson.details(src("""{"id":43,"images":{"logos":[]}}"""), Kind.TV).logo)
+    }
+
+    @Test
     fun trendingAndPeople() {
         val t = TmdbJson.trending(
             src("""{"results":[{"id":1,"media_type":"movie","title":"Sintel","release_date":"2010-09-27"},{"id":2,"media_type":"tv","name":"Agent 327"},{"id":3,"media_type":"person","name":"Someone"}]}"""),
