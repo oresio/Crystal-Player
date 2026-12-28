@@ -109,20 +109,11 @@ fun AppRoot() {
         val settings = graph.settings.settings.first()
         val active = playlists.firstOrNull { it.id == settings.activePlaylistId } ?: playlists.first()
         if (settings.activePlaylistId != active.id) graph.settings.update { it.copy(activePlaylistId = active.id) }
-        nav.replaceAll(Screen.Player)
-        // TV: start on the guide (Back goes fullscreen). Phones open on their Live screen (video and list).
-        // Settings → Sports → Open Tiviate in Sports Mode: Sports is the home (Back from it leaves for the usual start).
-        val sportsMode = !opening && settings.sports.sportsMode && settings.showSports
-        if (!opening && !sportsMode && !settings.startFullscreen && settings.guideScreen && !phoneLayout) nav.push(Screen.Guide)
-        app.tiviate.ui.search.SportsMode.on = sportsMode
-        // A sports notification tapped: Sports, on its game (over the usual start screen).
-        if (sportsMode || (!opening && app.tiviate.ui.search.SportsMode.pendingGame != null)) nav.push(Screen.Sports)
-        // Phones and tablets: "Show the TV guide" off starts the Live screen on the channels (not the guide
-        // it remembered), and "Open last channel fullscreen on start" really turns to fullscreen.
-        if (!opening && phoneLayout) {
-            if (!settings.guideScreen) app.tiviate.ui.phone.PhoneHomeView.current = app.tiviate.ui.phone.PhoneView.CHANNELS
-            if (settings.startFullscreen) (context as? android.app.Activity)?.let { app.tiviate.ui.phone.Rotation.fullscreen(it, on = true) }
-        }
+        // Movies & Series is the normal home page. A channel launch remains a direct request to open Live TV.
+        nav.replaceAll(if (opening) Screen.Player else Screen.Library)
+        app.tiviate.ui.search.SportsMode.on = false
+        // A sports notification tapped still opens its specific game; Sports Mode no longer replaces the normal home page.
+        if (!opening && app.tiviate.ui.search.SportsMode.pendingGame != null) nav.push(Screen.Sports)
         if (graph.playlists.needsStartSync(settings.playlistUpdate, settings.updateOnStart)) {
             // A playlist that never loaded goes now; a routine refresh waits until the viewer has settled in.
             SyncScheduler.syncNow(context, atStart = true, delaySec = if (playlists.any { it.lastSyncAt == null }) 0 else 45)
