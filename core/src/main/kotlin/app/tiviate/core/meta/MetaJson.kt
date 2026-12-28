@@ -69,7 +69,7 @@ object TmdbJson {
         var overview: String? = null
         var backdrop: String? = null
         var poster: String? = null
-        var logo: String? = null
+        val logos = ArrayList<LogoCandidate>()
         val cast = ArrayList<TmdbCast>()
         val recs = ArrayList<TmdbTitle>()
         val ratings = HashMap<String, String>() // country → rating
@@ -105,8 +105,23 @@ object TmdbJson {
                     if (name == "logos") {
                         array(r) {
                             var path: String? = null
-                            obj(r) { field -> if (field == "file_path") { path = string(r); true } else false }
-                            if (logo == null) logo = path
+                            var language: String? = null
+                            var width = 0
+                            var height = 0
+                            var vote = 0.0
+                            var votes = 0
+                            obj(r) { field ->
+                                when (field) {
+                                    "file_path" -> { path = string(r); true }
+                                    "iso_639_1" -> { language = string(r); true }
+                                    "width" -> { width = long(r)?.toInt() ?: 0; true }
+                                    "height" -> { height = long(r)?.toInt() ?: 0; true }
+                                    "vote_average" -> { vote = r.nextDouble(); true }
+                                    "vote_count" -> { votes = long(r)?.toInt() ?: 0; true }
+                                    else -> false
+                                }
+                            }
+                            if (!path.isNullOrBlank()) logos += LogoCandidate(path!!, language, width, height, vote, votes)
                         }
                         true
                     } else false
@@ -126,8 +141,60 @@ object TmdbJson {
         return TmdbDetails(
             id, imdb, overview, backdrop, poster, cast.filter { it.name.isNotEmpty() }, recs.filter { it.title.isNotEmpty() },
             certification = ratings[country.uppercase()] ?: ratings["US"],
-            logo = logo,
+            logo = bestLogo(logos, null),
         )
+    }
+
+
+    /** Select a transparent title logo by language, then resolution and TMDB score. */
+    fun logo(src: BufferedSource, preferredLanguage: String? = null): String? {
+        val r = reader(src)
+        val candidates = ArrayList<LogoCandidate>()
+        if (r.peek() != JsonReader.Token.BEGIN_OBJECT) return null
+        r.beginObject()
+        while (r.hasNext()) {
+            if (r.nextName() != "logos") { r.skipValue(); continue }
+            array(r) {
+                var path: String? = null
+                var language: String? = null
+                var width = 0
+                var height = 0
+                var vote = 0.0
+                var votes = 0
+                obj(r) { field ->
+                    when (field) {
+                        "file_path" -> { path = string(r); true }
+                        "iso_639_1" -> { language = string(r); true }
+                        "width" -> { width = long(r)?.toInt() ?: 0; true }
+                        "height" -> { height = long(r)?.toInt() ?: 0; true }
+                        "vote_average" -> { vote = r.nextDouble(); true }
+                        "vote_count" -> { votes = long(r)?.toInt() ?: 0; true }
+                        else -> false
+                    }
+                }
+                if (!path.isNullOrBlank()) candidates += LogoCandidate(path!!, language, width, height, vote, votes)
+            }
+        }
+        r.endObject()
+        return bestLogo(candidates, preferredLanguage)
+    }
+
+    private data class LogoCandidate(val path: String, val language: String?, val width: Int, val height: Int, val vote: Double, val votes: Int)
+
+    private fun bestLogo(candidates: List<LogoCandidate>, preferredLanguage: String?): String? {
+        val preferred = preferredLanguage?.substringBefore('-')?.lowercase()
+        return candidates.maxWithOrNull(
+            compareBy<LogoCandidate> {
+                when (it.language?.lowercase()) {
+                    preferred -> if (preferred != null) 4 else 2
+                    null -> 3
+                    "en" -> 2
+                    else -> 1
+                }
+            }.thenBy { it.width.toLong() * it.height.toLong() }
+                .thenBy { it.vote }
+                .thenBy { it.votes },
+        )?.path
     }
 
     /** `trending/all/day`: films and series (people left out). */
