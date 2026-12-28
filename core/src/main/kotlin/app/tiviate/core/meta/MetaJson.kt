@@ -62,7 +62,7 @@ object TmdbJson {
     fun best(hits: List<TmdbHit>, name: String, year: Int?): TmdbHit? =
         hits.filter { TitleCleaner.same(it.title, name) }.firstOrNull { year == null || (it.year != null && abs(it.year - year) <= 1) }
 
-    fun details(src: BufferedSource, kind: Kind, country: String = "US"): TmdbDetails {
+    fun details(src: BufferedSource, kind: Kind, country: String = "US", preferredLanguage: String? = null): TmdbDetails {
         val r = reader(src)
         var id = 0L
         var imdb: String? = null
@@ -141,7 +141,7 @@ object TmdbJson {
         return TmdbDetails(
             id, imdb, overview, backdrop, poster, cast.filter { it.name.isNotEmpty() }, recs.filter { it.title.isNotEmpty() },
             certification = ratings[country.uppercase()] ?: ratings["US"],
-            logo = bestLogo(logos, null),
+            logo = bestLogo(logos, preferredLanguage),
         )
     }
 
