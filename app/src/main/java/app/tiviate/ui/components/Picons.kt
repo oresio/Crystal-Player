@@ -5,6 +5,8 @@ import app.tiviate.data.db.ChannelEntity
 import app.tiviate.data.sync.HttpClients
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.Request
 import java.util.Locale
 
@@ -20,12 +22,12 @@ internal object Picons {
         "https://raw.githubusercontent.com/picons/picons/master/build-source/utf8snp.index"
     private const val LOGO_BASE =
         "https://raw.githubusercontent.com/picons/picons/master/build-source/logos/"
-    private val lock = Any()
+    private val mutex = Mutex()
     @Volatile private var index: Map<String, String>? = null
     private val client by lazy { HttpClients.create() }
 
     suspend fun logoCandidates(channel: ChannelEntity): List<String> = withContext(Dispatchers.IO) {
-        val lookup = index ?: synchronized(lock) {
+        val lookup = index ?: mutex.withLock {
             index ?: downloadIndex().also { index = it }
         }
         if (lookup.isEmpty()) return@withContext emptyList()
