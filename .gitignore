@@ -1,0 +1,21 @@
+# Build
+.gradle/
+build/
+*/build/
+.kotlin/
+captures/
+*.apk
+*.aab
+# IDE
+.idea/
+*.iml
+.DS_Store
+local.properties
+# Secrets — never commit
+local.test.properties
+keystore.properties
+*.jks
+*.keystore
+# Agent scratch and planning notes (kept on the maintainer's machine only)
+.superpowers/
+docs/superpowers/
