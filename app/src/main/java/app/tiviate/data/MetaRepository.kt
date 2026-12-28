@@ -121,7 +121,7 @@ class MetaRepository(
         val body = cached("tmdb_title5", "$path|${hit.id}|$lang", DAYS_14) {
             get("${MetaEndpoints.tmdb}/$path/${hit.id}?api_key=${enc(k)}&language=${enc(lang)}&append_to_response=credits,recommendations,external_ids,images,$ratings&include_image_language=${enc(lang.substringBefore('-'))},en,null")
         } ?: return@withContext null
-        val details = runCatching { TmdbJson.details(buffer(body), kind, Locale.getDefault().country.ifEmpty { "US" }) }.getOrNull()
+        val details = runCatching { TmdbJson.details(buffer(body), kind, Locale.getDefault().country.ifEmpty { "US" }, lang) }.getOrNull()
             ?: return@withContext null
         if (!details.logo.isNullOrBlank()) return@withContext details
         // Unfiltered TMDB images include transparent logos in other languages too.
