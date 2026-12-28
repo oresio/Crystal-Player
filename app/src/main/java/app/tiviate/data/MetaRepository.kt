@@ -118,8 +118,8 @@ class MetaRepository(
         // D#177: with the age ratings (films' release_dates, series' content_ratings); a new cache name, so pages kept from
         // before come again with them.
         val ratings = if (kind == Kind.MOVIE) "release_dates" else "content_ratings"
-        val body = cached("tmdb_title3", "$path|${hit.id}|$lang", DAYS_14) {
-            get("${MetaEndpoints.tmdb}/$path/${hit.id}?api_key=${enc(k)}&language=${enc(lang)}&append_to_response=credits,recommendations,external_ids,images,$ratings")
+        val body = cached("tmdb_title4", "$path|${hit.id}|$lang", DAYS_14) {
+            get("${MetaEndpoints.tmdb}/$path/${hit.id}?api_key=${enc(k)}&language=${enc(lang)}&append_to_response=credits,recommendations,external_ids,images,$ratings&include_image_language=en,null")
         } ?: return@withContext null
         runCatching { TmdbJson.details(buffer(body), kind, Locale.getDefault().country.ifEmpty { "US" }) }.getOrNull()
     }
