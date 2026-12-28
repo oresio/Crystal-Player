@@ -168,7 +168,12 @@ fun ChannelLogo(channel: ChannelEntity, baseSize: Dp, modifier: Modifier = Modif
     val size = if (app.tiviate.ui.theme.ThemeState.bigLogos) baseSize * 1.2f else baseSize // still fits the 58-64 dp rows
     val guideFirst = app.tiviate.ui.theme.ThemeState.guideLogosFirst
     val local = LocalLogos.byName
-    val candidates = remember(channel.logoUrl, channel.logoFallback, guideFirst, local) { logoCandidates(channel, guideFirst, local) }
+    var piconCandidates by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(channel.id, channel.tvgId, channel.tvgName, channel.name) {
+        piconCandidates = Picons.logoCandidates(channel)
+    }
+    val baseCandidates = remember(channel.logoUrl, channel.logoFallback, guideFirst, local) { logoCandidates(channel, guideFirst, local) }
+    val candidates = remember(baseCandidates, piconCandidates) { (baseCandidates + piconCandidates).distinct() }
     var index by remember(candidates) { mutableIntStateOf(0) }
     val url = candidates.getOrNull(index)
     var loaded by remember(url) { mutableStateOf(false) }
