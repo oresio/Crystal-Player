@@ -141,6 +141,7 @@ fun MovieDetailsScreen(playlistId: Long, streamId: Long) {
         kicker = m.category,
         poster = m.poster,
         backdrop = d.backdrop ?: graph.meta.image(tmdb?.backdrop, "w780"),
+        logo = tmdb?.logo,
         parts = filmParts(d),
         rating = d.rating ?: m.rating,
         badges = ageBadge(tmdb?.certification) + ratingBadges(ratings) + listOfNotNull(("details_watched" to t("Watched")).takeIf { watched }),
@@ -265,6 +266,7 @@ fun SeriesDetailsScreen(playlistId: Long, seriesId: Long) {
         kicker = s.category,
         poster = s.cover,
         backdrop = s.backdrop ?: d?.backdrop ?: graph.meta.image(tmdb?.backdrop, "w780"),
+        logo = tmdb?.logo,
         badges = ageBadge(tmdb?.certification) + ratingBadges(ratings),
         cast = tmdb?.cast.orEmpty(),
         onPerson = { nav.push(Screen.Person(playlistId, it)) },
@@ -662,7 +664,7 @@ private fun PosterArt(poster: String?, title: String, width: Dp) {
  */
 @Composable
 private fun DetailsLayout(
-    title: String, kicker: String?, poster: String?, backdrop: String?, parts: List<String>, rating: String?, plot: String?,
+    title: String, kicker: String?, poster: String?, backdrop: String?, logo: String?, parts: List<String>, rating: String?, plot: String?,
     director: String?, castNames: String?,
     actions: @Composable (Modifier) -> Unit,
     below: (@Composable () -> Unit)? = null,
@@ -687,7 +689,11 @@ private fun DetailsLayout(
             kicker?.takeIf { k -> k.isNotBlank() && parts.none { it.equals(k, ignoreCase = true) } }?.let {
                 Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Cyan, fontSize = Tokens.CaptionSize, fontWeight = FontWeight.Bold))
             }
-            Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = if (narrow) Tokens.TitleSize else 34.sp, fontWeight = FontWeight.ExtraBold, lineHeight = if (narrow) 30.sp else 40.sp, letterSpacing = (-0.3).sp))
+            if (!logo.isNullOrBlank()) {
+                RemoteImage(graph.meta.image(logo, "w500"), Modifier.fillMaxWidth().height(if (narrow) 54.dp else 76.dp).testTag("details_clearlogo"), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            } else {
+                Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = if (narrow) Tokens.TitleSize else 34.sp, fontWeight = FontWeight.ExtraBold, lineHeight = if (narrow) 30.sp else 40.sp, letterSpacing = (-0.3).sp))
+            }
             MetaLine(parts, if (badges.any { it.first == "details_imdb" }) null else rating, badges)
         }
         val body = @Composable {
