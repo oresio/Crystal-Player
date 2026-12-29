@@ -654,27 +654,39 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
         }
         return
     }
-    Column(modifier.fillMaxWidth(0.58f).testTag("library_hero"), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
-        when (shown) {
-            is MovieEntity -> {
-                val d = filmDetails[shown.streamId] ?: XtreamDetails()
-                if (clearlogo != null) {
-                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(76.dp).testTag("library_hero_clearlogo"), contentScale = ContentScale.Fit)
-                    MetaLine(filmParts(d), d.rating ?: shown.rating)
-                    if (full) (metaPlot ?: d.plot?.takeIf { it.isNotBlank() })?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
-                } else TitleInfo(shown.name, filmParts(d), d.rating ?: shown.rating, if (full) d.plot else null, 2, big = true)
+    val desktopPoster = when (shown) { is MovieEntity -> shown.poster; is SeriesEntity -> shown.cover; else -> null }
+    val desktopWide = when (shown) { is MovieEntity -> filmDetails[shown.streamId]?.backdrop; is SeriesEntity -> shown.backdrop; else -> null }
+    val desktopParts = when (shown) { is MovieEntity -> filmParts(filmDetails[shown.streamId] ?: XtreamDetails()); is SeriesEntity -> seriesParts(shown); else -> emptyList() }
+    val desktopRating = when (shown) { is MovieEntity -> filmDetails[shown.streamId]?.rating ?: shown.rating; is SeriesEntity -> shown.rating; else -> null }
+    val desktopPlot = metaPlot ?: when (shown) { is MovieEntity -> filmDetails[shown.streamId]?.plot; is SeriesEntity -> shown.plot; else -> null }
+    Box(modifier.fillMaxWidth().testTag("library_hero")) {
+        RemoteImage(desktopWide ?: desktopPoster, Modifier.fillMaxSize())
+        // NexTv home hero: artwork remains full-bleed on the right, with a readable dark text field on the left.
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+            0f to Tokens.Background.copy(alpha = 0.98f),
+            0.42f to Tokens.Background.copy(alpha = 0.84f),
+            0.72f to Tokens.Background.copy(alpha = 0.22f),
+            1f to Color.Transparent,
+        )))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to Tokens.Background.copy(alpha = 0.12f),
+            0.68f to Tokens.Background.copy(alpha = 0.18f),
+            1f to Tokens.Background.copy(alpha = 0.94f),
+        )))
+        Column(
+            Modifier.fillMaxHeight().fillMaxWidth(0.66f).padding(start = 40.dp, end = 20.dp, top = 26.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (clearlogo != null) {
+                RemoteImage(clearlogo, Modifier.fillMaxWidth().height(78.dp).testTag("library_hero_clearlogo"), contentScale = ContentScale.Fit)
+            } else {
+                Text(heroName, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.Text, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold))
             }
-            is SeriesEntity -> {
-                if (clearlogo != null) {
-                    RemoteImage(clearlogo, Modifier.fillMaxWidth().height(76.dp).testTag("library_hero_clearlogo"))
-                    MetaLine(seriesParts(shown), shown.rating)
-                    if (full) (metaPlot ?: shown.plot?.takeIf { it.isNotBlank() })?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize)) }
-                } else TitleInfo(shown.name, seriesParts(shown), shown.rating, if (full) shown.plot else null, 2, big = true)
+            desktopPlot?.takeIf { it.isNotBlank() }?.let {
+                Text(it, Modifier.padding(top = 12.dp), maxLines = if (full) 3 else 2, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(color = Tokens.Text, fontSize = Tokens.BodySize, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold))
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ActionButton(t("Watch now"), ::watch, primary = true, tag = "hero_play", icon = Icons.Rounded.PlayArrow)
-            ActionButton(t("More info"), ::details, tag = "hero_info", icon = Icons.Rounded.Info)
+            MetaLine(desktopParts, desktopRating)
         }
     }
 }
