@@ -390,15 +390,10 @@ private fun HomeRows(
         }
     }
 
-    // The hero: the highlighted title; until one is highlighted, recent titles in turn (every 8 s, not without animations).
+    // The hero mirrors the title highlighted in the poster rows; it never rotates independently.
     var highlighted by remember(series, saved) { mutableStateOf<Any?>(null) }
     val pool: List<Any> = if (saved) (savedSeries.filter { it.backdrop != null } + savedMovies).take(6) else if (series) heroSeries else recent.take(6)
-    var turn by remember(series, saved) { mutableIntStateOf(0) }
-    LaunchedEffect(pool.size, highlighted == null, ThemeState.animations) {
-        if (highlighted != null || pool.size < 2 || !ThemeState.animations) return@LaunchedEffect
-        while (true) { delay(8_000); turn++ }
-    }
-    val shown = highlighted ?: pool.getOrNull(turn % pool.size.coerceAtLeast(1))
+    val shown = highlighted ?: pool.firstOrNull()
     val filmDetails = remember(pid, saved) { mutableStateMapOf<Long, XtreamDetails>() }
     val shownFilm = (shown as? MovieEntity)?.streamId
     LaunchedEffect(shownFilm, saved) {
