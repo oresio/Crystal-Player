@@ -660,7 +660,7 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
     val desktopRating = when (shown) { is MovieEntity -> filmDetails[shown.streamId]?.rating ?: shown.rating; is SeriesEntity -> shown.rating; else -> null }
     val desktopPlot = metaPlot ?: when (shown) { is MovieEntity -> filmDetails[shown.streamId]?.plot; is SeriesEntity -> shown.plot; else -> null }
     Box(modifier.fillMaxWidth().testTag("library_hero")) {
-        RemoteImage(desktopWide ?: desktopPoster, Modifier.fillMaxSize())
+        RemoteImage(desktopWide ?: desktopPoster, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.62f))
         // NexTv home hero: artwork remains full-bleed on the right, with a readable dark text field on the left.
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
             0f to Tokens.Background.copy(alpha = 0.98f),
