@@ -644,10 +644,7 @@ private fun Hero(pid: Long, shown: Any, filmDetails: Map<Long, XtreamDetails>, m
                                 plot?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis, style = TextStyle(color = Tokens.TextSecondary, fontSize = Tokens.CaptionSize, lineHeight = 17.sp)) }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ActionButton(t("Watch now"), ::watch, Modifier.weight(1f), primary = true, tag = "hero_play", icon = Icons.Rounded.PlayArrow)
-                            ActionButton(t("More info"), ::details, Modifier.weight(1f), tag = "hero_info", icon = Icons.Rounded.Info)
-                        }
+
                     }
                 }
             }
